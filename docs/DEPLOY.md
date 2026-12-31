@@ -58,7 +58,7 @@ Rate limits and tokens live in one process, so run one instance. Two instances w
 ## Memory and rate-limit notes
 
 - **512 MB is tight** but fits because model inference is remote (NIM API) and the eligibility engine is pure Python-level math.
-- **NVIDIA NIM free tier** rate-limits at ~40 RPM. A chat turn makes **one** LLM call (background narration), plus one time-boxed routing call only when no language lexicon matches — so rate limits no longer block answers; at worst the narration is skipped.
+- **NVIDIA NIM free tier** rate-limits at ~40 RPM. A chat turn makes **one** LLM call, the background summary, and it never contains the person's message. A message the engine can't place gets a "what do you need?" question, with no model call; only an operator who sets `CIVICMESH_MODEL_READS_MESSAGES=1` adds a routing call that reads it. Rate limits don't block answers: at worst the summary is skipped.
 - **Sleep behavior:** if you set a `healthCheckPath`, use `/healthz` (the blueprint uses Render's TCP check). Render pings it every minute. If the page returns 200, the service is considered awake. To prevent sleep during a scheduled demo, hit any page yourself (or use a cron-ping service like [cron-job.org](https://cron-job.org)) in the 15 min leading up to it.
 
 ## Abuse protection settings

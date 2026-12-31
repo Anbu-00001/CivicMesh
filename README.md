@@ -77,7 +77,7 @@ Turning these into measurements needs more than this repository has: an opt-in a
 
 ## Where it stands
 
-**A working prototype, not a proven crisis tool.** The latest independent blind audit (November 2026) gave it 4.5 out of 10 for unsupervised crisis use and about 7.5 as engineering. Most of what it found has since been fixed, but that re-audit, a supervised pilot, a clinician's review and native review of the translations are still to come.
+**A working prototype, not a proven crisis tool.** The latest independent blind audit (November 2026) gave it 4 out of 10 for unsupervised crisis use and 6.5 as engineering. Most of what it found has since been fixed, but a new audit, a supervised pilot, a clinician's review and native review of the translations are still to come.
 
 On unseen messages it recognizes 74.7% of people at risk, with 1.43% false alarms on legal posts. Treat it as a way to find programs, not as a safety net. The point-by-point status is in [docs/STATUS.md](docs/STATUS.md), and what changed and why is in [docs/HISTORY.md](docs/HISTORY.md).
 
@@ -267,7 +267,7 @@ flowchart LR
 - **Delete my data.** `ForgetWalker` removes the person, their needs, the saved plan and the self-critiques. Public program data and other visitors are untouched, and the browser forgets its anonymous login.
 - **Logs.** jaclang's `report` statement also prints the reported value to stdout. `walkers/log_privacy.jac` switches that echo off after the walkers load, and CI fails if user text shows up in the logs.
 - **Why.** The NVIDIA API trial terms forbid "personal data" and "protected health information" (§2.6(a)) and "personal information relating to an identifiable individual, financial, health or governmental information" (§4.3). They also allow NVIDIA to log submitted content for security (§2.4) and to use it to improve its services (§3.3).
-- **The scrubber** (`redact`) only runs if an operator enables the routing fallback. `tests/check_privacy.jac` gates the forms it catches and prints the ones it misses (a bare name, a street with no number, a spelled-out phone number).
+- **The scrubber** (`redact`) only runs if an operator enables the routing fallback. `tests/check_privacy.jac` gates the forms it catches and prints the ones it misses (a bare name, a school or church named on its own, a phone number spoken in parts).
 
 Full details, retention and limits: [PRIVACY.md](./PRIVACY.md).
 

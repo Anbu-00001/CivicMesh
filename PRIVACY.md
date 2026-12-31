@@ -1,6 +1,6 @@
 # Privacy notice
 
-**Last updated: 1 October 2026** (a return visit no longer shows the earlier case; Quick exit on the huggingface.co page)
+**Last updated: 31 December 2026** (corrected: a crisis line you were shown is not saved with your plan, and hasn't been since 20 November 2026)
 
 CivicMesh helps people find housing, food, healthcare and legal-aid programs.
 Many of the people who use it are in a hard spot. Some are immigrants, some are
@@ -49,7 +49,7 @@ a law firm or a benefits office, and using it does not apply you for anything.
 | What | Kept where | For how long |
 |---|---|---|
 | What the engine understood from your messages: the kind of help, urgency, household size, yearly income, your language, and your ZIP code if you gave one. Not your words, your immigration status, or your location beyond ZIP | Our server, in a graph database under your random login | Until you press **Delete my data**, or 30 days after your last message, whichever comes first. A restart does not erase it |
-| The programs in your plan (saved as applications you can mark applied, approved or denied; for a crisis they include the hotline) and an automatic quality score for each answer. The score's label is built from the engine's reading, not your words | Same | Same |
+| The programs in your plan (saved as applications you can mark applied, approved or denied) and an automatic quality score for each answer. A crisis line is shown to you but never saved. The score's label is built from the engine's reading, not your words | Same | Same |
 | The conversation so far (so a follow-up answer can build on it) | Your browser, sent along with each new message and used in memory only | Until you start a new case or close the page |
 | Your random login (username and a hashed password, nothing about you) | Our server's user list, and your browser's local storage (in a private session, only the open tab) | Until you press **Delete my data**, or 30 days after your last message. Delete my data removes the login from the server along with the case, and the server turns its token away from then on, so a copied login no longer signs in. The server keeps only a one-way hash of that token, with its expiry date, until it expires |
 | Your picked language | Your browser's local storage | Until you clear it or press Delete my data |
@@ -116,8 +116,9 @@ address. Its privacy policy applies to that.
   international phone numbers, emails, card numbers, dates of birth (numeric and
   spelled out), street addresses, school names, and names introduced as "I'm …",
   "Soy …", "my daughter …" or "my landlord …". It does not catch a bare name
-  ("Maria needs food"), a street without a number, or a phone number spelled out
-  in words. That's why nothing in the public demo depends on it.
+  ("Rosa needs food"), a school or church named on its own ("the church on
+  Maple"), or a phone number spoken in parts. That's why nothing in the public
+  demo depends on it.
 - This is a demo on free hosting, without the security review or legal
   agreements (such as a HIPAA business associate agreement) that a real benefits
   office would have. Don't use it for anything you'd need to prove later.
@@ -129,9 +130,11 @@ address. Its privacy policy applies to that.
 
 We keep as little as possible so there's little to hand over. There are no
 names, no messages, no immigration status and no contact details, and cases are
-erased 30 days after the last message. A plan that includes a crisis line does
-show, to anyone reading the server's database, that a crisis line was offered. If we ever received a legal demand for user
-data, we would say so here, as far as the law allows.
+erased 30 days after the last message. The crisis lines you were shown aren't
+saved. A saved plan can still say something about you: if you ask for a lawyer
+because of abuse, it can include the legal help program for survivors. If we
+ever received a legal demand for user data, we would say so here, as far as the
+law allows.
 
 ## Children
 
@@ -152,7 +155,8 @@ repository.
 | Statement | Test |
 |---|---|
 | Words not stored; the stored need is the engine's reading | `tests/test_privacy_graph.jac`, E2E P1 and P3 |
-| Words not sent to a model; unroutable messages ask instead | E2E P11 (`llm.sync_used` false), `walkers/narrate.jac` has no message parameter |
+| Words not sent to a model; unroutable messages ask instead | E2E P11 (`llm.sync_used` false); the summary functions in `llm/stubs.jac` take the language, the app's answer and the button labels, and have no parameter for the message |
+| A crisis line is never saved with the plan, the matches or the quality score | `tests/test_privacy_graph.jac` |
 | Crisis messages: no routing call, no narration | E2E P4–P5, `tests/test_privacy_graph.jac` |
 | Quick exit leaves, Back doesn't return, a private exit leaves a fresh identity and erases the case; inside the huggingface.co frame it blanks the chat | `tests/browser_e2e.py` in CI (headless Chrome, including Hugging Face's iframe sandbox); `frontend.impl.jac` `quickExit` |
 | Summary facts carry no income, household, location or status | `facts_for` in `walkers/eligibility.jac` |
