@@ -1,13 +1,13 @@
 name: CI
 
 # Every push and pull request runs the same checks used locally:
-#   engine    — the 439-case eval (regression floor), message catalogs,
+#   engine    — the whole eval (one miss fails it), message catalogs,
 #               privacy guard, and in-process walker tests (Jac)
 #   portable  — the same eval on the engine ejected to plain Python, run in a
 #               venv with no Jac installed (the escape hatch from the stack)
 #   external  — the router on real people's posts (LegalBench learned_hands),
 #               held-out numbers printed to the run summary; never fails the run
-#   e2e       — the production Docker image, 69 HTTP checks, a scan of the
+#   e2e       — the production Docker image, HTTP checks, a scan of the
 #               server logs for anything a user typed, and attack simulations
 #               against a second container (tests/security_e2e.py)
 # No secrets are needed: nothing on these paths calls a real LLM (the attack
@@ -43,7 +43,7 @@ jobs:
           cache-dependency-path: requirements.hashes.txt
       - name: Install pinned dependencies
         run: pip install --require-hashes -r ../requirements.hashes.txt
-      - name: Engine eval — 439 golden cases and 14 conversations, fails below the regression floor
+      - name: Engine eval — every golden case and conversation, one miss fails the run
         run: jac run tests/eval_engine.jac
       - name: Message catalogs — keys, placeholders, numbers, detector round trip
         run: jac run tests/check_messages.jac
@@ -59,7 +59,7 @@ jobs:
         run: jac run tests/check_followup.jac
       - name: Retention removes idle visitors and nothing else
         run: python3 tests/test_retention.py
-      - name: The README's numbers match the code
+      - name: Numbers and links in the documents match the code
         run: python3 tests/check_docs.py
       - name: Every pinned package has hashes
         run: python3 tools/hash_requirements.py --check
@@ -69,7 +69,7 @@ jobs:
         run: jac run tests/check_prior.jac
       - name: Policy dates — SNAP FY2027, net test, P.L. 119-21 rules, against published figures
         run: jac run tests/check_policy.jac
-      - name: Catalog verification — every program checked within a year
+      - name: Catalog verification — contacts checked within six months, rules within a year
         run: python3 tests/check_verification.py
       - name: In-process walker tests — schema, personas, stored-data privacy
         run: |
@@ -178,7 +178,7 @@ jobs:
           docker logs cm; exit 1
       - name: The code is read-only for the app user, its data folder writable
         run: docker exec cm sh -c 'test ! -w /app/civicmesh/engine/parse.jac && test ! -w /app/civicmesh && test ! -w /opt/bun/bin/bun && test -w /app/civicmesh/.jac/data && echo ok'
-      - name: HTTP end-to-end (103 checks, no LLM key)
+      - name: HTTP end-to-end (no LLM key)
         run: python3 civicmesh/tests/e2e_http.py http://localhost:7860
       - name: Accessibility — axe-core on the chat, replies announced, focus returned
         run: |

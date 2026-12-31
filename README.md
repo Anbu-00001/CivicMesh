@@ -12,7 +12,7 @@ pinned: false
 
 # CivicMesh
 
-### A rules engine on a graph that routes people in crisis to the housing, food, healthcare, legal, cash and child care help they qualify for, and shows why. The engine reads a message and checks it against 76 programs using 2026 federal rules in about a millisecond; language models only translate and summarize, after the answer is on screen.
+### A rules engine on a graph that routes people in crisis to the housing, food, healthcare, legal, cash and child care help they qualify for, and shows why. The engine reads a message and checks it against 76 programs using 2026 federal rules in a few milliseconds; language models only translate and summarize, after the answer is on screen.
 
 [![JacHacks Spring 2026 – 1st Place Agentic AI](https://img.shields.io/badge/JacHacks%20Spring%202026-1st%20Place%20Agentic%20AI-FFD700?style=for-the-badge)](https://devpost.com/software/civicmesh-0ctxl5)
 [![JacHacks Spring 2026 – Best Startup Idea](https://img.shields.io/badge/JacHacks%20Spring%202026-Best%20Startup%20Idea-FFD700?style=for-the-badge)](https://devpost.com/software/civicmesh-0ctxl5)
@@ -23,7 +23,7 @@ pinned: false
 [![byllm](https://img.shields.io/badge/byllm-0.6.7-22c55e?style=flat-square)](https://github.com/Jaseci-Labs/byllm)
 [![NVIDIA NIM](https://img.shields.io/badge/NVIDIA%20NIM-translation%20%2B%20narration-76b900?style=flat-square)](https://build.nvidia.com)
 [![Languages](https://img.shields.io/badge/languages-51%20drafted%20%C2%B7%200%20reviewed%20%C2%B7%20111%20selectable-2563eb?style=flat-square)](#languages-and-dialects)
-[![Eval](https://img.shields.io/badge/eval-about%201500%20cases%20%C2%B7%2041%20conversations-16a34a?style=flat-square)](./docs/EVALUATION.md)
+[![Eval](https://img.shields.io/badge/eval-1500%2B%20cases%20%C2%B7%2043%20conversations-16a34a?style=flat-square)](./docs/EVALUATION.md)
 [![CI](https://github.com/Anbu-00001/CivicMesh/actions/workflows/ci.yml/badge.svg)](https://github.com/Anbu-00001/CivicMesh/actions/workflows/ci.yml)
 [![Privacy](https://img.shields.io/badge/privacy-scrubbed%20%C2%B7%20deletable%20%C2%B7%20no%20tracking-0f766e?style=flat-square)](./PRIVACY.md)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
@@ -42,7 +42,7 @@ CivicMesh turns one message, in the person's own words and language, into a rank
 
 ## What makes it different
 
-**Math first, LLM last.** Every decision a caseworker would have to defend — who qualifies, why, what to do first — is computed in closed form over a Jac graph in about a millisecond, and written in the user's language from a message catalog (machine-drafted, flagged as such to the user until a native speaker reviews it). Models are used only after the answer is on screen: an LLM summary, and translation for languages the catalog doesn't cover yet.
+**Math first, LLM last.** Every decision a caseworker would have to defend — who qualifies, why, what to do first — is computed in closed form over a Jac graph in a few milliseconds, and written in the user's language from a message catalog (machine-drafted, flagged as such to the user until a native speaker reviews it). Models are used only after the answer is on screen: an LLM summary, and translation for languages the catalog doesn't cover yet.
 
 | Capability | What it does |
 |---|---|
@@ -67,7 +67,7 @@ Everything below is computed, cited and tested, but not all of it is measured. T
 | **Approval odds** ("~67% · rough guess") | A Beta posterior from a hand-set prior (open 6:3, waitlist 3:5), updated by that visitor's own marked outcomes | Learning across people: each visitor has a private copy of the rule nodes, so outcomes never pool |
 | **Plan order** | Smith's rule: steps by value ÷ minutes, where value = urgency × score × approval × access × benefit | Checked against how caseworkers sequence applications |
 | **Route cost** | days + 10·difficulty + 30·(−ln P(yes)), best routes by Yen's k-shortest paths | Tuned: 10 and 30 encode "a likely rejection costs more than a slow step", and no ablation shows they beat simpler choices |
-| **100% on the eval** | Regression gates: about 1,500 cases and 41 multi-turn conversations, mostly the author's own (the 175-case crisis suite is the outside judge's messages, and the 529-case danger suite is a blind audit's misses with the word lists written from them), run on every push | A benchmark. On real posts labeled by lawyers the held-out recall is domestic violence 70%, housing 81%, health 79%, immigration status 79% ([details and intervals](./docs/EVALUATION.md#external-check-real-peoples-words)) |
+| **100% on the eval** | Regression gates: more than 1,500 cases and 43 multi-turn conversations, mostly the author's own (the 175-case crisis suite is the outside judge's messages, and the 529-case danger suite is a blind audit's misses with the word lists written from them), run on every push | A benchmark. On real posts labeled by lawyers the held-out recall is domestic violence 70%, housing 81%, health 79%, immigration status 79% ([details and intervals](./docs/EVALUATION.md#external-check-real-peoples-words)) |
 
 Turning these into measurements needs more than this repository has: an opt-in aggregate with a minimum cohort size for approval odds, and a supervised pilot where a caseworker marks every answer.
 
@@ -87,7 +87,7 @@ On unseen messages it recognizes 74.7% of people at risk, with 1.43% false alarm
 flowchart LR
     U([Person · any language]):::ui --> C[React-on-Jac client<br/>chat · graph · plan · impact]:::ui
 
-    subgraph CP["Critical path — deterministic, ~1 ms engine · 0 LLM calls"]
+    subgraph CP["Critical path — deterministic, a few ms in the engine · 0 LLM calls"]
         direction TB
         I[IntakeWalker<br/>language ID · parse · evidence spans]:::det
         E[EligibilityWalker<br/>2026 policy table · tiers · Beta odds]:::det
@@ -164,7 +164,7 @@ sequenceDiagram
     rect rgb(219, 234, 254)
     Note over B,G: Critical path — no model calls
     B->>I: message (+ case so far, picked language)
-    I->>E: language ID, need, facts, negation (~1 ms)
+    I->>E: language ID, need, facts, negation (a few ms)
     Note over I,E: if nothing routes: ask what they need (quick replies) — the words are never sent to a model
     E->>E: 2026 limits for this household · tiers · Beta odds · next question
     E->>E: compose answer, question, quick replies, chips, labels in the user's language (catalog)
@@ -207,7 +207,7 @@ pie showData
 
 ### How a message finds its language and its need
 
-Script detection, then marker words, pick the language. 75 languages are routed by per-language lexicons, and income, household, age, status and place are read in 21 of them. Crisis and violence flags can't be negated away, and an escalate-only second layer reads indirect warning signs. Every extracted field keeps the span it came from, so the UI can show why. Details: [docs/ENGINE.md](./docs/ENGINE.md).
+Script detection, then marker words, pick the language. 75 languages are routed by per-language lexicons. Income and household size are read in about half of them, and age and immigration status in fewer. Crisis and violence flags can't be negated away, and an escalate-only second layer reads indirect warning signs. Every extracted field keeps the span it came from, so the UI can show why. Details: [docs/ENGINE.md](./docs/ENGINE.md).
 
 ## Eligibility engine
 
@@ -277,12 +277,12 @@ Full details, retention and limits: [PRIVACY.md](./PRIVACY.md).
 
 | Suite | Result |
 |---|---|
-| Engine eval (about 1,500 cases, 41 multi-turn conversations, 12 suites, gated in CI; one miss anywhere fails the run) | 2275/2275 field checks, top-3 hit rate 100%, 0 exclusion errors, 296/296 metamorphic checks |
-| Latency, parse + score every program + plan + routes | p50 1.2 ms (CI fails above 15 ms) |
+| Engine eval (more than 1,500 cases, 43 multi-turn conversations, 12 suites, gated in CI; one miss anywhere fails the run) | every field check passes, top-3 hit rate 100%, 0 exclusion errors, no verdict moved by a neutral addition |
+| Latency, parse + score every program + plan + routes | p50 2 to 4 ms on a laptop (CI fails above 15 ms) |
 | Same eval, engine transpiled to plain Python | passes, no Jac installed |
-| Policy checks against published figures | 100/100 |
+| Policy checks against published figures | all pass |
 | PolicyEngine US oracle | SNAP 98.2% (384 households); Medicaid, CHIP, school meals, WIC 660/660 |
-| HTTP end-to-end on the Docker image, accessibility, real browser, attack simulations | 103/103, 0 axe violations, pass, 66/66 |
+| HTTP end-to-end on the Docker image, accessibility, real browser, attack simulations | all pass in CI, 0 axe violations |
 | Real posts labeled by lawyers (held-out, measured, not gated) | DV 70.5%, housing 81.5%, health 78.9%, immigration 79.4% recall |
 
 The suites are written by the author, so 100% on them shows only that the engine handles what the author thought of. The external check is the number to quote. Every suite and how it's built: [docs/EVALUATION.md](./docs/EVALUATION.md).

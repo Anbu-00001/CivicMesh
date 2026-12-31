@@ -1,5 +1,5 @@
 {
-  "_about": "What was checked for each program, and when. contact_*: written by tools/check_contacts.py (the program page answers 200 and shows the listed phone; 'unconfirmed' = a bot shield, a page that renders the number with JavaScript, or a real problem: a person must look). rules: written by hand when a program's eligibility rules were compared with an independent source; null = never checked. tests/check_verification.py fails when a record is over a year old.",
+  "_about": "What was checked for each program, and when. contact_*: written by tools/check_contacts.py (the program page answers 200 and shows the listed phone; 'unconfirmed' = a bot shield, a page that renders the number with JavaScript, or a real problem: a person must look). rules: written by hand when a program's eligibility rules were compared with an independent source; null = never checked. tests/check_verification.py fails when a contact check is over six months old or a rules check over a year old.",
   "programs": {
     "section8-hcv-rule": {
       "program": "Section 8 Housing Choice Voucher Program",

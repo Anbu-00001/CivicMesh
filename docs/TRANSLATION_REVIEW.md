@@ -1,7 +1,7 @@
 # Translation review
 
 CivicMesh composes whole answers in 50 languages besides English from message
-catalogs (`civicmesh/data/i18n/<code>.json`, 92 strings each). **All 50 were
+catalogs (`civicmesh/data/i18n/<code>.json`, 157 strings each). **All 50 were
 drafted by machine, and none has been reviewed by a native speaker yet.** That
 matters because the people reading them may be in a crisis. This page explains
 what the app does until a catalog is reviewed, and how to review one.

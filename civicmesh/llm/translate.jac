@@ -5,9 +5,9 @@ answer composed natively and never come here. For the rest, this translates
 the engine's English answer and its short UI strings after the answer is on
 screen. Routing by language:
 
-  1. NVIDIA Riva Translate 4B Instruct v2 (NIM) for the 36 languages it was
-     trained on (English → es-US, pt-BR, zh-CN/zh-TW, vi, ar, hi, ko, ja, ru,
-     uk, fr, pl, tr, th, id, ro, hr, bg, …). Prompted with a direction
+  1. NVIDIA Riva Translate 4B Instruct v2 (NIM) for the languages it was
+     trained on (RIVA_CODES in engine/i18n.jac; without a catalog today:
+     Danish, Finnish, Norwegian, Swedish, Estonian and Slovenian). Prompted with a direction
      ("en-vi") as the system message, as its model card specifies.
   2. Gemma 4 31B (NIM, pre-trained on 140+ languages) for everything else,
      then gpt-oss-20b as a last resort.

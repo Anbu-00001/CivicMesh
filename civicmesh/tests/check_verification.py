@@ -1,11 +1,12 @@
-"""Every program has a verification record, and none is older than a year.
+"""Every program has a verification record: its contact was checked in the last
+six months and its rules in the last year.
 
     python3 tests/check_verification.py        (from civicmesh/)
 
 Benefit rules and phone numbers change every fiscal year, and a catalog
 nobody re-checks drifts: the contact check of 2026-10-27 found three phone
 numbers that belonged to someone else and two dead links. This gate makes the
-age of each check visible and fails CI once any record passes MAX_AGE_DAYS,
+age of each check visible and fails CI once a record passes its limit below,
 so re-checking is a scheduled job (docs/MAINTENANCE.md), not a hope.
 """
 

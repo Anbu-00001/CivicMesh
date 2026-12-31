@@ -121,6 +121,7 @@ page frames the app from huggingface.co, and nothing else may.
 | `CIVICMESH_INFLIGHT_PER_IP` | 6 | API requests in flight per address |
 | `CIVICMESH_INFLIGHT_GLOBAL` | 16 | API requests in flight to jac-scale in total |
 | `CIVICMESH_INFLIGHT_MODEL` | 6 | Narration/translation requests in flight |
+| `CIVICMESH_INFLIGHT_GUEST` | 8 | Guest requests in flight (`GuestIntakeWalker`), in a pool of their own |
 | `CIVICMESH_QUEUE_WAIT_S` | 3 | How long a request waits for a slot before a 503 |
 | `CIVICMESH_BODY_READ_S` | 15 | Deadline for receiving a request body |
 | `CIVICMESH_JSON_MAX_DEPTH` / `_NODES` / `_STRING` | 12 / 5000 / 20000 | JSON shape caps |
