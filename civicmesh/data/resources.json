@@ -1562,7 +1562,7 @@
       "contact_email": "",
       "address": "Social Security offices nationwide; appointments are usually required",
       "online_url": "https://www.ssa.gov/ssi/",
-      "description": "Monthly payment from Social Security for people 65 or older, blind, or disabled, including children, who have little income and few savings. Up to $994 a month for one person or $1,491 for a couple in 2026, and some states add to it. Savings must be under $2,000, or $3,000 for a couple; your home and one car don't count.",
+      "description": "Monthly payment from Social Security for people 65 or older, blind, or disabled, including children, who have little income and few savings. Some states add to it. Savings must be under $2,000, or $3,000 for a couple; your home and one car don't count.",
       "eligibility": {
         "rule_id": "ssi-rule",
         "income_limit_annual": 0,
@@ -1604,7 +1604,7 @@
       "contact_email": "",
       "address": "Social Security offices nationwide; apply online or by phone",
       "online_url": "https://www.ssa.gov/disability/",
-      "description": "Monthly payment for people who worked and paid Social Security taxes and can't work because of a medical condition expected to last at least a year. Savings don't count, but earning over $1,690 a month in 2026 ($2,830 if blind) usually means you can't qualify. Payments usually start after a 5-month wait.",
+      "description": "Monthly payment for people who worked and paid Social Security taxes and can't work because of a medical condition expected to last at least a year. Savings don't count, but earning more than a set amount a month usually means you can't qualify. Payments usually start after a 5-month wait.",
       "eligibility": {
         "rule_id": "ssdi-rule",
         "income_limit_annual": 0,

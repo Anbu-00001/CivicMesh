@@ -130,14 +130,14 @@ flowchart TD
 | Medicaid expansion | Not expanded: AL FL GA KS MS SC TN TX WI WY (WI covers adults to 100%). In those states childless adults are blocked, with the reason: Marketplace subsidies start at 100% of poverty, so below that a health center is the fallback | KFF, Status of State Medicaid Expansion Decisions |
 | Immigrant eligibility | SNAP: citizens, green-card holders, Cuban/Haitian entrants, COFA citizens (refugees, asylees and parolees out since 2025-07-04). Medicaid/CHIP: the same from 2026-10-01; the card warns before that date and flips after it | P.L. 119-21 §10108, §71109; USDA/FNS memo 2025-12-09 |
 | SNAP estimate | max allotment − 30% of net income (20% deduction on earnings only, not Social Security or pensions; standard deduction). The gross limit is the state's, 130% to 200% of poverty (broad-based categorical eligibility); under it most states drop the net test, six keep it; over it only a household with someone 60+ or disabled can qualify, and the card says so instead of "possible". State minimums: NJ $95, DC $30, MD $40 at 62+. FY2027 from 2026-10-01: max $1,023 for 4, minimum $25 | USDA SNAP FY2027 COLA memo (2026-08-21); USDA BBCE state chart (June 2026) |
-| Work rules (notes, not scored) | SNAP: adults 18–64 without a child under 14 get 3 months in 3 years unless working 80 h/month or exempt. Medicaid expansion adults 19–64: 80 h/month of work, school or volunteering from 2027-01-01 at the latest | P.L. 119-21 §10102, §71119 |
+| Work rules (notes, not scored) | SNAP: adults 18–64 without a child under 14 get 3 months in 3 years unless working 80 h/month or exempt. Medicaid expansion adults 19–64: 80 h/month of work, school or volunteering, by state. 31 states, counting D.C., won't end coverage over it before 2027-07-01, and the note says that first; Alaska starts 2027-07-01; the other expansion states enforce it from 2027-01-01 or earlier | P.L. 119-21 §10102, §71119; KFF state data, 2026-12-21 |
 | Seasonal | Summer Food Service Program runs June–August | USDA SFSP |
 
 Unknown household size? The limit is shown for one person with the per-person increment. A household that might qualify gets "needs info", not a no.
 
 **Known gaps:**
 - Area median income is HUD's local figure for 106 cities and a labeled national estimate elsewhere.
-- The SNAP estimate leaves out the shelter, medical and dependent-care deductions and states' broader limits (up to 200% of poverty), so it's a floor for most households.
+- The SNAP estimate leaves out the shelter, medical and dependent-care deductions, so it's a floor for most households.
 - Work rules are shown as notes, not scored: the engine doesn't ask about hours worked.
 - `tests/check_policy.jac` pins the dated rules and state limits to the published figures (69 checks).
 

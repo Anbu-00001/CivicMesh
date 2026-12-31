@@ -756,9 +756,9 @@
       "url_status": null,
       "phone_on_page": null,
       "rules": {
-        "checked": "2026-11-05",
-        "how": "$994 and $1,491 in 2026",
-        "source": "https://www.ssa.gov/redbook/newfor2026.htm"
+        "checked": "2026-12-31",
+        "how": "$994 and $1,491 a month in 2026, $1,029 and $1,544 from January 2027 (91 FR 67380)",
+        "source": "https://www.federalregister.gov/documents/2026/10/26/2026-21796/cost-of-living-increase-and-other-determinations-for-2027"
       },
       "contact_manual": {
         "checked": "2026-11-02",
@@ -773,9 +773,9 @@
       "url_status": null,
       "phone_on_page": null,
       "rules": {
-        "checked": "2026-11-05",
-        "how": "$1,690 and $2,830 a month in 2026",
-        "source": "https://www.ssa.gov/redbook/newfor2026.htm"
+        "checked": "2026-12-31",
+        "how": "$1,690 and $2,830 a month in 2026, $1,770 and $2,950 from January 2027 (91 FR 67380)",
+        "source": "https://www.federalregister.gov/documents/2026/10/26/2026-21796/cost-of-living-increase-and-other-determinations-for-2027"
       },
       "contact_manual": {
         "checked": "2026-11-02",
@@ -889,9 +889,9 @@
       "phone_on_page": false,
       "form_url_status": null,
       "rules": {
-        "checked": null,
-        "kind": "no_income_test",
-        "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
+        "checked": "2026-12-31",
+        "how": "Income limits of 100%, 120% and 135% of poverty for QMB, SLMB and QI (42 CFR 435.123 to 435.125); savings limits of $10,320 and $15,470 from January 2027 (CMS bulletin, 2026-11-24)",
+        "source": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf"
       }
     },
     "extra-help-rule": {

@@ -98,11 +98,26 @@ Two jobs keep the catalog honest, and CI enforces the first:
   its rules check is over a year old. The first run
   (2026-10-27) found three numbers that belonged to someone else and two dead
   links, so don't skip the hand checks.
-- **Every January, the figures written into the text.** SSA's COLA changes the
-  SSI payment and the SSDI earnings limit, and the IRS's annual revenue
-  procedure (October) changes the EITC table and VITA guideline. They live in
-  `engine/policy.jac` and the program text in `data/resources.json`, and
-  `tests/check_policy.jac` pins the EITC ones so a change is deliberate.
+- **Every January, one new row in three tables.** They are in
+  `engine/policy.jac`, newest row first. Each row has its own start date, so add
+  it as soon as the figures are published:
+
+  | Table | Published by | What it changes |
+  |---|---|---|
+  | `SSA_YEARS` | SSA, in October | the SSI payment and the SSDI earnings limit |
+  | `MSP_SAVINGS` | CMS, in November | the savings limit for the Medicare Savings Programs |
+  | `FPL_YEARS` | HHS, in mid-January | every limit based on the poverty line, and the dollar amounts in the Medicare Savings Programs note |
+
+  SNAP, school meals and the Marketplace start using new guidelines on fixed
+  days (October 1, July 1 and November 1), which `FPL_STARTS` holds. The EITC
+  table and the VITA guideline follow the tax year: they come from the IRS's
+  October revenue procedure and are still typed in by hand.
+  `tests/check_policy.jac` pins all of these, so a change is deliberate.
+- **In June 2027, the Medicaid work rule.** 31 states, counting D.C., have
+  chosen not to end anyone's coverage over it through June 30, 2027. The app
+  stops saying so on July 1. Re-read
+  [KFF's tracker](https://www.kff.org/medicaid/medicaid-work-requirements-tracker-overview/)
+  before then and update the `MEDICAID_WORK_*` tables.
 - **Rules, every October and after any new law.** USDA publishes SNAP's
   October COLA around August; HHS publishes poverty guidelines in January;
   HUD publishes income limits around April. Update `engine/policy.jac`, then
