@@ -79,7 +79,9 @@ walker IntakeWalker {
         # A picked (or pinned-by-chip) language is the case language: an
         # English chip tapped in a Chinese conversation must not switch the
         # reply to English.
-        if not re.fullmatch("auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", str(self.preferred_language or "").strip()) {
+        # At most three subtags: the code is echoed and counted, and 20,000
+        # characters of "-abcdefgh" matched when there was no limit.
+        if not re.fullmatch("auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}", str(self.preferred_language or "").strip()) {
             self.preferred_language = "";
         }
         pin = str(self.preferred_language or "").strip();
@@ -145,7 +147,9 @@ walker IntakeWalker {
                 llm_error = "no answer within " + str(SYNC_LLM_BUDGET_S) + " s — the engine answered alone";
                 span_end(tr, sp, {"error.type": "deadline_exceeded"}, "ERROR");
             } except Exception as ex {
-                llm_error = str(ex)[:160];
+                # The kind of failure only: a provider's own text can repeat the
+                # key it refused, and this reaches the visitor.
+                llm_error = "routing model failed: " + type(ex).__name__;
                 span_end(tr, sp, {"error.type": type(ex).__name__}, "ERROR");
             }
         }
@@ -249,7 +253,7 @@ walker IntakeWalker {
                     navigation_used=len(list(result.get("plan", {}).get("steps", []))) > 0,
                     need_category=str(profile["category"]),
                     need_urgency=str(profile["urgency"]),
-                    top_resource=next((str(x["resource_name"]) for x in ranked if not x.get("pinned", False)), "")
+                    top_resource=next((str(x["resource_name"]) for x in ranked if not x.get("tells", False)), "")
                 );
                 span_end(tr, sp);
             } except Exception as ex {

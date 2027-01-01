@@ -12,6 +12,13 @@ The Space is public, anonymous and holds a model-provider key, so it's treated a
 | Internal walkers, `/function/…`, `/walker/…/{node}`, API-key, jobs, admin and graph routes were reachable | Calling pipeline internals directly, and minting API keys with a forged token | A gateway allowlist: only the walkers the client uses, sign-up, login, health, static files and the read-only API docs. Everything else is 404, and jac-scale listens on loopback only |
 | No limits on request size, rate or concurrency | Exhausting CPU, memory, storage (unlimited accounts) or the model quota | The gateway and model budget below |
 
+A review on 2026-12-31, on a local container, found and closed two more:
+
+| Attack path found | What it allowed | Now |
+|---|---|---|
+| A path with an extra layer of encoding (`/graph%252Fdata`, `/api-key%252Flist`, `/jobs%23`) passed the allowlist as an unknown static file, and jac-scale read it differently | Reaching jac-scale routes the allowlist hides. `/graph%252Fdata` returned 200 with an empty anonymous graph; the API-key and jobs routes answered jac-scale's own 401. No visitor data was seen | A path that still holds `%`, `#`, `?` or an unprintable character after one decoding is a 404 at the gateway (`tests/test_cmguard.py`) |
+| `/user/refresh-token` was on the allowlist, though the page never calls it | After **Delete my data**, a copied login token could be traded for a new one that the deletion hadn't turned away | The route is off the allowlist, so the token turned away at deletion was the last one |
+
 **What runs now** (`cmguard/`, plain Python, unit-tested without Jac):
 - **Gateway**, the only public port, in front of jac-scale on 127.0.0.1. It checks the route allowlist, caps body size per route before reading, and caps JSON depth and size. It verifies login tokens before anything reaches jac-scale. Token buckets limit each client address, each visitor and the whole server, more strictly for sign-up and the model-backed walkers. Identical requests from one visitor share one upstream call. Concurrency is capped per address, server-wide and for model-backed walkers, with a short queue and then a 503. Each route has an upstream timeout, and errors are generic.
 - **Client address.** Hugging Face's load balancer appends the caller's address to `X-Forwarded-For` (verified with a spoofed header on a public Space). The gateway trusts only that rightmost entry, and only when the direct peer is private, so rotating the header changes nothing.

@@ -1,6 +1,12 @@
 # Privacy notice
 
-**Last updated: 31 December 2026** (the app's answer is no longer sent anywhere to be translated, and a summary is only written under English answers; also corrected: a crisis line you were shown is not saved with your plan, and hasn't been since 20 November 2026)
+**Last updated: 31 December 2026.** What changed: the app's answer is no longer sent
+anywhere to be translated, and a summary is only written under English answers. More
+programs are left out of the saved plan because their name alone says what you told us.
+Your browser no longer sends your message a second time for the summary. Two
+corrections: a crisis line you were shown is not saved with your plan, and hasn't been
+since 20 November 2026; and a restart does erase the saved data when the app runs on
+Hugging Face's free tier.
 
 CivicMesh helps people find housing, food, healthcare and legal-aid programs.
 Many of the people who use it are in a hard spot. Some are immigrants, some are
@@ -48,8 +54,8 @@ a law firm or a benefits office, and using it does not apply you for anything.
 
 | What | Kept where | For how long |
 |---|---|---|
-| What the engine understood from your messages: the kind of help, urgency, household size, yearly income, your language, and your ZIP code if you gave one. Not your words, your immigration status, or your location beyond ZIP | Our server, in a graph database under your random login | Until you press **Delete my data**, or 30 days after your last message, whichever comes first. A restart does not erase it |
-| The programs in your plan (saved as applications you can mark applied, approved or denied) and an automatic quality score for each answer. A crisis line is shown to you but never saved. The score's label is built from the engine's reading, not your words | Same | Same |
+| What the engine understood from your messages: the kind of help, urgency, household size, yearly income, your language, and your ZIP code if you gave one. Not your words, your immigration status, or your location beyond ZIP | Our server, in a graph database under your random login | Until you press **Delete my data**, or 30 days after your last message, whichever comes first. On Hugging Face's free tier it also goes when the app restarts |
+| The programs in your plan (saved as applications you can mark applied, approved or denied) and an automatic quality score for each answer. Shown to you but never saved: crisis lines, and programs whose name alone says what you told us (help for survivors of violence, HIV care, help with alcohol or drugs, help for runaways or LGBTQ+ young people). The score's label is built from the engine's reading, not your words | Same | Same |
 | The conversation so far (so a follow-up answer can build on it) | Your browser, sent along with each new message and used in memory only | Until you start a new case or close the page |
 | Your random login (username and a hashed password, nothing about you) | Our server's user list, and your browser's local storage (in a private session, only the open tab) | Until you press **Delete my data**, or 30 days after your last message. Delete my data removes the login from the server along with the case, and the server turns its token away from then on, so a copied login no longer signs in. The server keeps only a one-way hash of that token, with its expiry date, until it expires |
 | Your picked language | Your browser's local storage | Until you clear it or press Delete my data |
@@ -59,13 +65,15 @@ a law firm or a benefits office, and using it does not apply you for anything.
 | Server logs | Our hosting provider | Which kind of request came in and whether it worked, plus counts of refused requests. Never your address, your login or what you wrote |
 
 A job runs every hour and removes every visitor, case and login with no new
-message for 30 days. Restarting the app does not erase anything on disk. The
+message for 30 days. The
 database writes changes to a side file (a write-ahead log) first. Delete my
 data folds that file back into the database straight away, unless a request
 is reading the database at that moment, in which case the next checkpoint does
 it, usually minutes later. Space freed inside the database file can keep
 fragments of a deleted case until the database reuses it. On Hugging Face's
-free tier, a rebuild of the Space does start with empty storage.
+free tier the disk itself is temporary: everything on it is lost whenever the
+app restarts, and it restarts after about two days without visitors. On other
+hosting, a restart erases nothing on disk.
 
 ## What leaves our server
 
@@ -134,11 +142,11 @@ address. Its privacy policy applies to that.
 
 We keep as little as possible so there's little to hand over. There are no
 names, no messages, no immigration status and no contact details, and cases are
-erased 30 days after the last message. The crisis lines you were shown aren't
-saved. A saved plan can still say something about you: if you ask for a lawyer
-because of abuse, it can include the legal help program for survivors. If we
-ever received a legal demand for user data, we would say so here, as far as the
-law allows.
+erased 30 days after the last message. Crisis lines and the programs whose name
+says too much aren't saved (the table above lists them). A saved plan can still say
+something about you: if you ask about an old conviction, it can include the
+record-sealing clinic. If we ever received a legal demand for user data, we would
+say so here, as far as the law allows.
 
 ## Children
 
@@ -161,6 +169,10 @@ repository.
 | Words not stored; the stored need is the engine's reading | `tests/test_privacy_graph.jac`, E2E P1 and P3 |
 | Words not sent to a model; unroutable messages ask instead | E2E P11 (`llm.sync_used` false); the summary function in `llm/stubs.jac` takes the language and the app's answer, and has no parameter for the message |
 | A crisis line is never saved with the plan, the matches or the quality score | `tests/test_privacy_graph.jac` |
+| A program whose name tells what you disclosed (violence, HIV, alcohol or drugs, runaways) is shown, never saved | `tests/test_privacy_graph.jac` `a_program_that_tells_is_shown_and_not_stored` |
+| An answer copy leaves memory when its seconds are up, even if no other request arrives | `tests/test_cmguard.py` `WholeRequests` |
+| Your browser's request for a summary carries the engine's answer and nothing you typed | `tests/test_privacy_graph.jac` `a_summary_request_carries_nothing_the_person_typed`, `tests/browser_model.py` |
+| A model provider's own error text never reaches the page | `tests/test_privacy_graph.jac` `a_providers_error_text_stays_on_the_server` |
 | Crisis messages: no routing call, no narration | E2E P4–P5, `tests/test_privacy_graph.jac` |
 | Quick exit leaves, Back doesn't return, a private exit leaves a fresh identity and erases the case; inside the huggingface.co frame it blanks the chat | `tests/browser_e2e.py` in CI (headless Chrome, including Hugging Face's iframe sandbox); `frontend.impl.jac` `quickExit` |
 | Summary facts carry no income, household, location or status | `facts_for` in `walkers/eligibility.jac` |

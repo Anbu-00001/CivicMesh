@@ -5,23 +5,39 @@ CIVICMESH_RETENTION_DAYS without a write (default 30; 0 turns this off) their
 graph and their login go. If they do come back, the app signs them in as a new
 visitor, which is what a cleared browser does anyway.
 
-    python -m cmguard.retention 30        (from civicmesh/, by hand)
+    python -m cmguard.retention 30        (from civicmesh/, by hand, server stopped)
 """
 
 import datetime
+import json
 import os
 import sqlite3
 import sys
 
 DATA_DIR = os.path.join(".jac", "data")
-KEEP = "cm-guest-"  # the gateway's service login holds nothing and must stay valid
 
 
 def _hex(uuid_text: str) -> str:
     return str(uuid_text or "").replace("-", "")
 
 
-def purge(days: float, data_dir: str = DATA_DIR, now=None) -> dict:
+# jac-scale's own accounts, which it looks up by name.
+FRAMEWORK_LOGINS = ("__guest__", "__system__")
+
+
+def _stays(identities, role, keep) -> bool:
+    """An admin, a framework account, or a login named in `keep`: the gateway's
+    service login, by its whole name (any visitor can put "cm-guest-" in theirs)."""
+    if str(role or "").lower() in ("admin", "system"):
+        return True
+    try:
+        names = [str(i.get("value_normalized") or "") for i in json.loads(identities)]
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return any(n in keep or n in FRAMEWORK_LOGINS for n in names)
+
+
+def purge(days: float, data_dir: str = DATA_DIR, now=None, keep=()) -> dict:
     """Removes every visitor idle for `days`. Returns what it removed."""
     out = {"visitors": 0, "records": 0}
     anchors_path = os.path.join(data_dir, "anchor_store.db")
@@ -40,7 +56,7 @@ def purge(days: float, data_dir: str = DATA_DIR, now=None) -> dict:
             last[_hex(owner)] = str(stamp or "")
         rows = users.execute("select user_id, root_id, identities, role, created_at from identity_users").fetchall()
         for user_id, root_id, identities, role, created in rows:
-            if KEEP in str(identities) or str(role or "").lower() in ("admin", "system"):
+            if _stays(identities, role, keep):
                 continue
             seen = max(last.get(_hex(root_id), ""), str(created or ""))
             if not seen or seen >= cutoff:
@@ -62,7 +78,7 @@ def purge(days: float, data_dir: str = DATA_DIR, now=None) -> dict:
     return out
 
 
-def forget_login(user_id: str, data_dir: str = DATA_DIR) -> dict:
+def forget_login(user_id: str, data_dir: str = DATA_DIR, keep=()) -> dict:
     """After Delete my data: removes this visitor's login and what's left of
     their graph (its root), then folds the write-ahead logs back into the
     database files so the deleted rows don't linger there (audit 2026-11-06,
@@ -78,7 +94,7 @@ def forget_login(user_id: str, data_dir: str = DATA_DIR) -> dict:
         for db in (anchors, users):
             db.execute("pragma secure_delete = on")
         row = users.execute("select root_id, identities, role from identity_users where user_id = ?", (user_id,)).fetchone()
-        if row and not (KEEP in str(row[1]) or str(row[2] or "").lower() in ("admin", "system")):
+        if row and not _stays(row[1], row[2], keep):
             root = _uuid(row[0])
             ids = [r[0] for r in anchors.execute(
                 "select id from anchors where id = ? or json_extract(data, '$.root') = ?", (root, root))]

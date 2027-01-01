@@ -56,7 +56,9 @@ DEFAULT_RATES = {
     # an account hammering past that is still capped by its address and the
     # server-wide bucket.
     "chat":     {"ip": "90/60",      "user": "40/60",        "global": "600/60"},
-    "guest":    {"ip": "30/60",      "user": None,           "global": "1500/60"},
+    # Guests are who sign-up turned away, often several people at one address:
+    # no less than chat, and a guest turn costs less (nothing stored, no model).
+    "guest":    {"ip": "90/60",      "user": None,           "global": "1500/60"},
     "model":    {"ip": "60/60",      "user": "12/60",        "global": "180/60"},
     "external": {"ip": "30/60",      "user": "8/60",         "global": "200/60"},
     "light":    {"ip": "240/60",     "user": "60/60",        "global": "4000/60"},

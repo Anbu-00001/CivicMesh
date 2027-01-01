@@ -154,6 +154,11 @@ glob NOT_GUESSED: list = ["military", "phone_service", "job_search", "child_supp
 glob LGBTQ_RE: str = "\\b(?:lgbtq?\\+?|gay|lesbian|bisexual|queer|trans|transgender|nonbinary|non-binary|gender identity|coming out|came out|gay[oa]?|lesbiana|bisexual|transg[eé]nero)\\b";
 # Lines for one danger: shown only when the message shows it, never as clutter.
 glob DANGER_TARGETS: list = ["child_abuse", "trafficking", "sexual_assault"];
+# Programs whose name alone says something the person may have to hide from
+# whoever shares the device: violence, a crisis, HIV, substance use, being
+# LGBTQ+ or a runaway. Shown, never stored.
+glob TELLING_TARGETS: list = DANGER_TARGETS + ["dv", "elder_abuse", "crisis", "hiv", "substance"];
+glob TELLING_NAMES: str = "trevor project|runaway safeline";
 
 """Is target `t` evidenced for this person?"""
 def target_hit(t: str, low_msg: str, flags: list) -> bool {
@@ -704,6 +709,7 @@ def rank_resources(items: list, profile: dict, message: str, limit: int = 6, lan
         s = score_resource(res, it["rule"], profile, message, lang);
         s["form"] = it.get("form", {});
         s["pinned"] = pinned;
+        s["tells"] = pinned or bool([t for t in list(it["rule"].get("targets", []) or []) if str(t) in TELLING_TARGETS]) or bool(re.search(TELLING_NAMES, name_low));
         if s["off_topic"] and not pinned { continue; }
         # The line for the specific danger comes before the general ones.
         lead = 13.0 if (pinned and "perinatal_harm" in flags and "988" in name_low) else ((12.0 if danger else 10.0) if pinned else 0.0);

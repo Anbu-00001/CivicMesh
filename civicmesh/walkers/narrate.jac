@@ -105,6 +105,7 @@ def narrate_allowed(user_key: str) -> bool {
 }
 
 walker NarrateWalker {
+    # Not needed: a crisis turn gets no token. Whoever sends one is re-checked.
     has user_message: str = "";
     has language: str = "en";
     has facts: str = "";
@@ -120,8 +121,9 @@ walker NarrateWalker {
         models = usable_models("summary", write_in);
         # The chips go back as they came: the message catalogs translate them.
         out: dict = {"ok": False, "message": "", "chips": list(self.chips), "models": models};
-        # Decided here, not by the client: re-read the message's crisis flags.
-        if is_private_turn(list(parse_intake(str(self.user_message)[:600])["flags"])) {
+        # Decided here, not by the client: re-read the message's crisis flags, all
+        # of it (a crisis sentence often ends a long message).
+        if is_private_turn(list(parse_intake(str(self.user_message))["flags"])) {
             out["private"] = True;
             out["error"] = "crisis turn — not sent to any model";
             out["latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 1);

@@ -173,7 +173,7 @@ impl ChatPane.sendMessage(text_override: str = "", answering: str = "", display:
 
     llm = data["llm"];
     if llm and llm["narrate"] {
-        narrate(bot_id, data, user_text);
+        narrate(bot_id, data);
     }
     li = data["language_info"];
     code = str(li["code"]) if li else "";
@@ -322,12 +322,11 @@ impl ChatPane.renderLocal(loc: Any) -> JsxElement {
         </div>;
 }
 
-impl ChatPane.narrate(msg_id: str, data: Any, user_text: str) -> None {
+impl ChatPane.narrate(msg_id: str, data: Any) -> None {
     narrations[msg_id] = {"status": "pending"};
     narr_tick = Math.random();
     t0 = window.performance.now();
     res = await safeSpawn("NarrateWalker", {
-        "user_message": user_text,
         "language": data["narrate_language"] if data["narrate_language"] else data["language"],
         "facts": data["facts"],
         # Only server-issued, visitor-bound tokens get narrated (no free LLM relay).

@@ -521,6 +521,159 @@ class Gateway(unittest.TestCase):
         self.assertTrue(json_shape_problem({"a": list(range(10000))}, 12, 5000, 20000))
 
 
+class FakeJacScale:
+    """An ASGI app in jac-scale's place. It records what reaches it."""
+
+    def __init__(self, answer=None, delay_s=0.0):
+        self.seen, self.answer, self.delay_s = [], answer, delay_s
+
+    async def __call__(self, scope, receive, send):
+        import asyncio
+
+        body, more = b"", True
+        while more:
+            msg = await receive()
+            body, more = body + msg.get("body", b""), msg.get("more_body", False)
+        call = {"method": scope["method"], "path": scope["path"], "body": body, "headers": dict(scope["headers"])}
+        self.seen.append(call)
+        if self.delay_s:
+            await asyncio.sleep(self.delay_s)
+        status, headers, payload = (self.answer(call) if self.answer else None) or (200, {}, b'{"ok": true}')
+        await send({"type": "http.response.start", "status": status,
+                    "headers": [(b"content-type", b"application/json")] + [(k.encode(), v.encode()) for k, v in headers.items()]})
+        await send({"type": "http.response.body", "body": payload})
+
+    def paths(self):
+        return [c["path"] for c in self.seen]
+
+
+class WholeRequests(unittest.IsolatedAsyncioTestCase):
+    """Requests through the whole gateway, with a stand-in for jac-scale."""
+
+    def gateway(self, behind, jwt_secret="", **settings):
+        import asyncio
+
+        import httpx
+        from cmguard.config import GatewayConfig
+        from cmguard.gateway import Gateway as G
+
+        cfg = GatewayConfig()
+        for name, value in settings.items():
+            setattr(cfg, name, value)
+        g = G(cfg, jwt_secret=jwt_secret)
+        g._revoked, g.ready = {}, True
+        g.global_slots, g.model_slots, g.guest_slots = (asyncio.Semaphore(n) for n in (cfg.inflight_global, cfg.inflight_model, cfg.inflight_guest))
+        g.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=behind), base_url=cfg.upstream, follow_redirects=False)
+        self.addAsyncCleanup(g.client.aclose)
+        return g
+
+    async def ask(self, g, method, path, body=None, token="", ip="10.1.0.1"):
+        """(status, headers, body). `path` is what uvicorn hands over: already decoded once."""
+        raw = b"" if body is None else json.dumps(body).encode()
+        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(raw)).encode())]
+        if token:
+            headers.append((b"authorization", b"Bearer " + token.encode()))
+        out = {"body": b""}
+
+        async def receive():
+            return {"type": "http.request", "body": raw, "more_body": False}
+
+        async def send(msg):
+            if msg["type"] == "http.response.start":
+                out["status"], out["headers"] = msg["status"], {k.decode().lower(): v.decode() for k, v in msg["headers"]}
+            else:
+                out["body"] += msg.get("body", b"")
+
+        await g({"type": "http", "method": method, "path": path, "query_string": b"", "headers": headers, "client": (ip, 1234)}, receive, send)
+        return out["status"], out["headers"], out["body"]
+
+    async def test_an_encoded_path_reaches_nothing(self):
+        # "/graph%252Fdata" is decoded here to "/graph%2Fdata", which no rule
+        # matched, and once more behind the gateway, to "/graph/data".
+        behind = FakeJacScale()
+        g = self.gateway(behind)
+        for path in ("/graph%2Fdata", "/graph%2fdata", "/graph#", "/admin#x", "/admin%23", "/user%2Fme", "/graph?x", "/a\r\nb", "/a\x00b", "graph/data", "*"):
+            status, _, _ = await self.ask(g, "GET", path)
+            self.assertEqual(status, 404, path)
+        self.assertEqual(behind.seen, [])
+        for path in ("/", "/static/client.js", "/favicon-é.png"):
+            await self.ask(g, "GET", path)
+        self.assertEqual(len(behind.seen), 3)
+
+    async def test_a_login_cannot_be_renewed_past_delete(self):
+        # The page never renews a login, and jac-scale renewed one from its
+        # signature alone, so a copied login outlived Delete my data.
+        behind = FakeJacScale()
+        status, _, _ = await self.ask(self.gateway(behind), "POST", "/user/refresh-token", {"token": "abc.def.ghi"})
+        self.assertEqual((status, behind.seen), (404, []))
+
+    async def test_a_shared_address_waits_its_turn(self):
+        # Ten people at one library, all pressing Send at once.
+        import asyncio
+
+        g = self.gateway(FakeJacScale(delay_s=0.05), inflight_per_ip=3, queue_wait_s=5.0)
+        g._guest_token = "service"
+        got = await asyncio.gather(*(self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": f"food {i}"}) for i in range(10)))
+        self.assertEqual([r[0] for r in got], [200] * 10)
+        self.assertEqual(g.per_ip_guest.current("10.1.0.1"), 0)
+        # The wait has an end, and nobody at another address waits for it.
+        g = self.gateway(FakeJacScale(delay_s=0.6), inflight_per_ip=1, queue_wait_s=0.1)
+        g._guest_token = "service"
+        first = asyncio.ensure_future(self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "a"}))
+        await asyncio.sleep(0.05)
+        t0 = time.monotonic()
+        second, other = await asyncio.gather(self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "b"}),
+                                             self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "c"}, ip="10.1.0.2"))
+        self.assertEqual((second[0], other[0]), (503, 200))
+        self.assertLess(time.monotonic() - t0, 1.0)
+        self.assertEqual((await first)[0], 200)
+
+    async def test_answer_copies_leave_memory_on_time(self):
+        # PRIVACY.md: 3 seconds for a chat answer, 60 for a summary. A summary's
+        # copy used to keep every later chat copy, and nothing ran on a quiet server.
+        import asyncio
+
+        g = self.gateway(FakeJacScale(), dedup_ttl_s={"chat": 0.2, "model": 30.0})
+        await self.ask(g, "POST", "/walker/NarrateWalker", {"facts": "x"}, token="t")
+        await self.ask(g, "POST", "/walker/IntakeWalker", {"conversation": "something private"}, token="t")
+        self.assertEqual(len(g._recent), 2)
+        await asyncio.sleep(0.4)
+        self.assertEqual(len(g._recent), 1)
+
+    async def test_the_service_login_is_one_account(self):
+        # A login that failed made a new account on every try.
+        def answer(call):
+            return (500, {}, b"{}") if call["path"] == "/user/login" else None
+
+        behind = FakeJacScale(answer)
+        g = self.gateway(behind)
+        for _ in range(3):
+            self.assertEqual(await g._guest_login(), "")
+        made = {json.loads(c["body"])["identities"][0]["value"] for c in behind.seen if c["path"] == "/user/register"}
+        self.assertEqual(len(made), 1)
+
+    async def test_an_expired_service_login_is_renewed_at_once(self):
+        # The person who met the expiry got the 401.
+        def answer(call):
+            if call["path"] == "/user/login":
+                return 200, {}, b'{"data": {"token": "new"}}'
+            if call["path"].startswith("/walker/") and call["headers"].get(b"authorization") != b"Bearer new":
+                return 401, {}, b"{}"
+            return None
+
+        g = self.gateway(FakeJacScale(answer))
+        g._guest_token = "old"
+        status, _, _ = await self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "food"})
+        self.assertEqual(status, 200)
+
+    def test_an_address_may_send_as_many_guest_turns_as_chat_turns(self):
+        # Guests are who sign-up turned away, often many people at one address.
+        from cmguard.config import GatewayConfig
+
+        rates = GatewayConfig().rates
+        self.assertGreaterEqual(rates["guest"]["ip"][0] / rates["guest"]["ip"][1], rates["chat"]["ip"][0] / rates["chat"]["ip"][1])
+
+
 class TestAuditDents(unittest.TestCase):
     def test_paths_are_judged_after_normalising(self):
         for path in ("/./graph/data", "/x/../graph/data", "/./jobs", "/./api-key/list", "/./user/me", "/./redoc",

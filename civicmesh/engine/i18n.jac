@@ -1388,6 +1388,12 @@ def language_name(code: str) -> list {
     return [c, c];
 }
 
+"""True for a code the app knows: in the names table or in the picker."""
+def known_language(code: str) -> bool {
+    c = str(code or "");
+    return c in LANG_NAMES or bool([r for r in IMMIGRANT_LANGUAGES if str(r[0]) == c]);
+}
+
 """Languages with a routing lexicon (plus English and Spanish in parse.jac)."""
 def routed_languages -> list {
     return ["en", "es"] + sorted([k for k in LEX.keys() if not k.endswith("-Latn")]);

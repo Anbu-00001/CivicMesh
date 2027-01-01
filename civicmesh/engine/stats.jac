@@ -10,6 +10,7 @@ the UI says "since last restart".
 
 import datetime;
 import hashlib;
+import from engine.i18n { known_language }
 
 glob STATS: dict = {
     "started": datetime.datetime.utcnow().isoformat() + "Z",
@@ -30,7 +31,10 @@ def _pct(xs: list, q: float) -> float {
 def record_turn(user_id: str, language: str, category: str, engine_ms: float, sync_llm: bool, deadline_hit: bool) -> None {
     STATS["turns"] = int(STATS["turns"]) + 1;
     STATS["visitors"][hashlib.sha256(str(user_id).encode()).hexdigest()[:12]] = 1;
+    # The code can come straight from a request: count only the ones we know, so
+    # nobody can grow this table or write into the Impact tab.
     lang = str(language or "?");
+    if lang != "?" and not known_language(lang) { lang = "other"; }
     STATS["languages"][lang] = int(STATS["languages"].get(lang, 0)) + 1;
     cat = str(category or "?");
     STATS["categories"][cat] = int(STATS["categories"].get(cat, 0)) + 1;

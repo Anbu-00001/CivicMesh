@@ -99,10 +99,10 @@ page frames the app from huggingface.co, and nothing else may.
 | `static` | pages, scripts, images, API docs | 600/60 | — | 12000/60 | — | 30 s |
 | `health` | /healthz | 60/60 | — | 600/60 | — | 5 s |
 | `register` | POST /user/register | 20/600 | — | 1200/600 | 2 KB | 15 s |
-| `login` | POST /user/login, /user/refresh-token | 60/600 | — | 900/600 | 2 KB | 15 s |
+| `login` | POST /user/login | 60/600 | — | 900/600 | 2 KB | 15 s |
 | `me` | GET /user/me | 180/60 | 40/60 | 3000/60 | — | 10 s |
 | `chat` | IntakeWalker | 90/60 | 40/60 | 600/60 | 64 KB | 40 s |
-| `guest` | GuestIntakeWalker (no account, nothing stored, 8 slots of its own) | 30/60 | — | 1500/60 | 64 KB | 20 s |
+| `guest` | GuestIntakeWalker (no account, nothing stored, 8 slots of its own) | 90/60 | — | 1500/60 | 64 KB | 20 s |
 | `model` | NarrateWalker, LocalizeWalker | 60/60 | 12/60 | 180/60 | 32 KB | 60 s |
 | `external` | LocalHelpWalker (open-data lookups) | 30/60 | 8/60 | 200/60 | 8 KB | 30 s |
 | `light` | Memory, GraphSnapshot, Impact, Platform, ReflectionRead walkers | 240/60 | 60/60 | 4000/60 | 8 KB | 20 s |
@@ -114,7 +114,7 @@ page frames the app from huggingface.co, and nothing else may.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CIVICMESH_INFLIGHT_PER_IP` | 6 | API requests in flight per address |
+| `CIVICMESH_INFLIGHT_PER_IP` | 6 | API requests in flight per address; the next one waits up to `CIVICMESH_QUEUE_WAIT_S` |
 | `CIVICMESH_INFLIGHT_GLOBAL` | 16 | API requests in flight to jac-scale in total |
 | `CIVICMESH_INFLIGHT_MODEL` | 6 | Narration/translation requests in flight |
 | `CIVICMESH_INFLIGHT_GUEST` | 8 | Guest requests in flight (`GuestIntakeWalker`), in a pool of their own |
