@@ -156,5 +156,11 @@
   "ui.privacy_2": "Il tuo messaggio viene letto su questo server per trovare programmi. Non viene salvato: conserviamo solo ciò che il sistema ha capito (il tipo di aiuto, l'urgenza, la dimensione del nucleo familiare, il reddito).",
   "ui.privacy_3": "Le tue parole non vengono inviate a nessun modello di IA. Il riassunto e la traduzione facoltativi sono scritti a partire dalla risposta del sistema (nomi dei programmi, numeri di telefono, il passo successivo), non da ciò che hai scritto.",
   "ui.privacy_4": "Ai messaggi di crisi (autolesionismo, abusi) risponde un codice fisso.",
-  "ui.privacy_5": "Il tuo caso viene conservato finché non lo cancelli, o 30 giorni dopo il tuo ultimo messaggio. Niente pubblicità, niente tracciamento, niente vendita."
+  "ui.privacy_5": "Il tuo caso viene conservato finché non lo cancelli, o 30 giorni dopo il tuo ultimo messaggio. Niente pubblicità, niente tracciamento, niente vendita.",
+  "r.why": "**Perché questo:** {reason}",
+  "why.situation": "È pensato per situazioni come la Sua.",
+  "why.income": "Il Suo reddito sembra abbastanza basso.",
+  "why.age": "La Sua età va bene.",
+  "why.children": "È per famiglie con bambini.",
+  "why.no_limit": "Non c'è un limite di reddito."
 }

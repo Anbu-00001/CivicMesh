@@ -69,6 +69,8 @@ jobs:
         run: jac run tests/check_prior.jac
       - name: Policy dates — SNAP FY2027, net test, P.L. 119-21 rules, against published figures
         run: jac run tests/check_policy.jac
+      - name: Model bench — still builds what a summary model would be sent (no model called)
+        run: CM_BENCH_FACTS_ONLY=1 jac run tools/bench_models.jac
       - name: Catalog verification — contacts checked within six months, rules within a year
         run: python3 tests/check_verification.py
       - name: In-process walker tests — schema, personas, stored-data privacy

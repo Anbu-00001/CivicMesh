@@ -156,5 +156,11 @@
   "ui.privacy_2": "Ujumbe wako unasomwa kwenye seva hii ili kupata programu. Hauhifadhiwi: tunahifadhi tu kile mfumo ulichoelewa (aina ya msaada, uharaka, ukubwa wa kaya, mapato).",
   "ui.privacy_3": "Maneno yako hayatumwi kwa modeli yoyote ya AI. Muhtasari na tafsiri za hiari huandikwa kutoka kwa jibu la mfumo (majina ya programu, nambari za simu, hatua inayofuata), si kutoka kwa ulichoandika.",
   "ui.privacy_4": "Ujumbe wa dharura (kujidhuru, unyanyasaji) hujibiwa na msimbo uliowekwa.",
-  "ui.privacy_5": "Kesi yako huhifadhiwa hadi uifute, au siku 30 baada ya ujumbe wako wa mwisho. Hakuna matangazo, hakuna ufuatiliaji, hakuna uuzaji."
+  "ui.privacy_5": "Kesi yako huhifadhiwa hadi uifute, au siku 30 baada ya ujumbe wako wa mwisho. Hakuna matangazo, hakuna ufuatiliaji, hakuna uuzaji.",
+  "r.why": "**Kwa nini huu:** {reason}",
+  "why.situation": "Umetengenezwa kwa ajili ya hali kama yako.",
+  "why.income": "Mapato yako yanaonekana kuwa ya chini vya kutosha.",
+  "why.age": "Umri wako unafaa.",
+  "why.children": "Ni kwa ajili ya familia zenye watoto.",
+  "why.no_limit": "Hauna kikomo cha mapato."
 }

@@ -339,6 +339,26 @@ def crisis_lines(lang: str, profile: dict, pinned: list) -> list {
     return lines;
 }
 
+glob WHY_ORDER: list = ["why.situation", "why.income", "why.age", "why.children", "why.no_limit"];
+
+"""Why the plan starts where it does: what the engine's own checks found.
+
+This used to be the hosted model's job ("name the first program and why"), and
+it could only guess: the model is never told what the person said. Here each
+reason is a rule the person was checked against and met. Whole sentences from
+the catalog, two at most, so no language has to join fragments, and it still
+works when every hosted model is gone (both were, for a month, 2026-11)."""
+def why_line(lang: str, ranked: list, steps: list) -> str {
+    first = str(steps[0]["agency_name"]) if steps else "";
+    for s in ranked {
+        if s["resource_name"] != first or s.get("pinned", False) or s["tier"] not in ["likely", "possible"] { continue; }
+        met = [str(c.get("why", "")) for c in list(s.get("criteria", [])) if c["status"] == "met"];
+        reasons = [msg(lang, k) for k in WHY_ORDER if k in met][:2];
+        return msg(lang, "r.why", {"reason": " ".join(reasons)}) if reasons else "";
+    }
+    return "";
+}
+
 """Reply from the message catalog: the same sentences as EN/ES, in `lang`."""
 def compose_catalog(lang: str, profile: dict, ranking: dict, plan: dict, routes: list, question: str) -> str {
     ranked = list(ranking.get("ranked", []));
@@ -368,6 +388,8 @@ def compose_catalog(lang: str, profile: dict, ranking: dict, plan: dict, routes:
     }
     if steps {
         lines.append(msg(lang, "r.start", {"agency": steps[0]["agency_name"], "action": steps[0]["action_description"]}));
+        why = why_line(lang, ranked, steps);
+        if why { lines.append(why); }
     }
     # Routes between programs had no source for their timings, so none is stated (audit 2026-11-06, F7).
     if question {
@@ -426,6 +448,8 @@ def compose_reply(lang: str, profile: dict, ranking: dict, plan: dict, routes: l
     if steps {
         s0 = steps[0];
         lines.append(("**Empiece aquí:** " if es else "**Start here:** ") + s0["agency_name"] + " — " + s0["action_description"] + ".");
+        why = why_line(lang, ranked, steps);
+        if why { lines.append(why); }
     }
     if question {
         lines.append(("**Una pregunta para afinar esto:** " if es else "**One question to sharpen this:** ") + question);

@@ -1,0 +1,53 @@
+{
+  "_meta": {
+    "what": "Hosted models the app may call for its one optional extra, a short AI summary under the answer. No answer depends on any of them (cmguard/models.py).",
+    "order": "Best first. A model without its key, or that the provider retired, is skipped.",
+    "tested": "Date someone ran tools/bench_models.jac on it and read what it wrote. 'passed' counts the made-up English cases whose summary got through the guards in engine/narration_guard.jac.",
+    "languages": "Languages whose output somebody could check. English only so far: in Tagalog and Korean these models named agencies in the Philippines or gave wrong advice about status.",
+    "terms": "NVIDIA's free API key is licensed for testing, not production: https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf (1.2, 1.4). The app gives its whole answer without a key."
+  },
+  "summary": [
+    {
+      "model": "groq/openai/gpt-oss-20b",
+      "name": "gpt-oss-20b (Groq)",
+      "languages": ["en"],
+      "tested": "",
+      "note": "Used only when GROQ_API_KEY is set. Not run here: we have no Groq key. The same model wrote the summaries through NVIDIA until 2026-11-18. Groq lists it as a production model (console.groq.com/docs/models, read 2026-12-31)."
+    },
+    {
+      "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "name": "Nemotron 3.5 Super VL 120B",
+      "languages": ["en"],
+      "tested": "2026-12-31",
+      "passed": "11 of 11",
+      "median_ms": 720
+    },
+    {
+      "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+      "name": "Nemotron 3 Ultra 550B",
+      "languages": ["en"],
+      "tested": "2026-12-31",
+      "passed": "11 of 11",
+      "median_ms": 1030
+    },
+    {
+      "model": "nvidia_nim/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "name": "Nemotron 3 Nano Omni 30B",
+      "languages": ["en"],
+      "tested": "2026-12-31",
+      "passed": "11 of 11",
+      "median_ms": 1310
+    },
+    {
+      "model": "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "name": "Nemotron 3.5 Lightning 30B",
+      "languages": ["en"],
+      "tested": "2026-12-31",
+      "passed": "11 of 11",
+      "median_ms": 1060,
+      "note": "Last because it tends to swap the engine's follow-up question for an offer of its own."
+    }
+  ],
+  "translate": [],
+  "translate_note": "Empty on purpose. The languages without a message catalog are small ones, and the best model here misread most of them. An operator can name a model in CIVICMESH_POLYGLOT_MODELS."
+}

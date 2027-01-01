@@ -119,7 +119,13 @@ glob LATIN_MARKERS: dict = {
     "wo": ["dama", "soxla", "ndimbal", "amul", "xale", "ndax", "jërëjëf", "waaw", "déedéet", "lekk"],
     "rw": ["ndashaka", "nkeneye", "ubufasha", "mfite", "ntabwo", "turi", "abana", "murakoze", "ndagusaba", "ibiryo"],
     "om": ["ani", "nan", "barbaada", "gargaarsa", "qaba", "hin", "keessa", "ijoollee", "galatoomi", "maaloo", "nyaata"],
-    "ceb": ["nako", "kinahanglan", "tabang", "naa", "og", "unsa", "dili", "kaayo", "akong", "among", "palihug"],
+    # Cebuano and Malay share short words with Tagalog and Indonesian: those
+    # are listed too, so the words only one of them has decide. A tie goes to
+    # the larger language, which stands first here.
+    "ceb": ["nako", "kinahanglan", "tabang", "naa", "og", "ug", "unsa", "dili", "kaayo", "akong", "among", "palihug", "kini", "mao", "asa", "pila", "nimo", "karon", "balay", "aduna",
+            "ang", "mga", "sa", "ko", "kami", "wala", "pero", "trabaho", "lang"],
+    "ms": ["awak", "perlukan", "wang", "bilik", "ubat", "peguam", "percuma", "adakah", "mahu", "doktor", "cukai", "warganegara", "sesiapa", "insurans", "polis", "kanak",
+           "saya", "dan", "tidak", "kami", "untuk", "dengan", "perlu", "bantuan", "ada", "anak", "yang", "ini", "itu", "tolong", "sudah", "belum", "hari ini"],
     "ilo": ["siak", "kasapulak", "awan", "adda", "dagiti", "ken", "pangngaasim", "agyamanak", "diak", "taraon"],
     "sm": ["manaomia", "fesoasoani", "matou", "fanau", "faamolemole", "faafetai", "ou te", "meaai"],
     "to": ["ʻoku", "oku ou", "fiemaʻu", "fiema'u", "tokoni", "kātaki", "ʻikai", "fānau", "mālō", "meʻakai"],
@@ -1038,6 +1044,54 @@ def script_of(ch: str) -> str {
     return "";
 }
 
+# Short words that tell close relatives apart when a line has none of the
+# letters only one of them uses.
+glob BE_WORDS: str = r"\b(?:няма|мяне|дзе|дзяцей|дзеці|грошай|патрэбн\w*|трэба|жыць|дапамог\w*|сёння)\b";
+glob KY_WORDS: str = r"\b(?:мен|мага|менин|биз|бизге|бизди|биздин|сиз|сизге|керек|жок|бар|үчүн|жардам|тамак|балдар|балам|акча|жатат|жатышат)\b";
+glob MN_WORDS: str = r"\b(?:надад|хэрэгтэй|байна|бид|биднийг|манай|миний|алга|хоол|эмч)\b";
+glob TG_WORDS: str = r"\b(?:ман|маро|мо|моро|шумо|аст|аз|дорам|надорам|дорем|надорем|барои|даркор|лозим|мекунам|карданд|хона|духтур)\b";
+glob MK_WORDS: str = r"\b(?:јас|сум|сме|со|во|што|каде|колку|сакам|правам|дали|помош|денес|вечерва|ве|сопругот|децата|моето|мојот|мојата|пари|сега|\w+ување)\b";
+glob SR_WORDS: str = r"\b(?:ја|сам|смо|је|су|у|са|где|колико|желим|данас|вечерас|сада|шта|због)\b";
+
+# These have a message catalog and no routing lexicon of their own yet, so they
+# are read with their closest relatives': many words are the same.
+glob READS_WITH: dict = {"be": ["ru", "uk"], "mk": ["sh", "bg"], "ky": ["kk"], "tg": ["ru"], "ms": ["id"]};
+
+"""Routing words for a language: its own, or its relatives' put together."""
+def lexicon_for(code: str) -> dict {
+    if code in LEX or code not in READS_WITH { return dict(LEX.get(code, {})); }
+    out: dict = {};
+    for near in READS_WITH[code] {
+        for (key, words) in LEX[near].items() { out[key] = list(out.get(key, [])) + list(words); }
+    }
+    return out;
+}
+
+"""Which language a Cyrillic text is in: the letters only one alphabet has, then a few words."""
+def cyrillic_language(text: str) -> str {
+    low = text.lower();
+    if re.search(r"[ӣӯҷ]", low) { return "tg"; }
+    if "ҳ" in low { return "uz" if "ў" in low else "tg"; }
+    if re.search(r"[әғқұһ]", low) { return "uz" if "ў" in low else "kk"; }
+    if re.search(r"[өүң]", low) {
+        if "і" in low { return "kk"; }
+        return "ky" if ("ң" in low or re.search(KY_WORDS, low)) else "mn";
+    }
+    # Belarusian has і and ы, and never и; Ukrainian has і and и, and never ы.
+    if "ў" in low or ("і" in low and re.search(r"[ыэё]", low) and not re.search(r"[иїєґ]", low)) { return "be"; }
+    if re.search(r"[іїєґ]", low) { return "uk"; }
+    if re.search(r"[ѓќѕ]", low) { return "mk"; }
+    if re.search(r"[ђћ]", low) { return "sh"; }
+    mk = len(re.findall(MK_WORDS, low));
+    if re.search(r"[љњџј]", low) { return "mk" if mk > len(re.findall(SR_WORDS, low)) else "sh"; }
+    if not re.search(r"[ыэёщъьюяй]", low) and mk >= 2 { return "mk"; }
+    for (code, words) in [("be", BE_WORDS), ("ky", KY_WORDS), ("mn", MN_WORDS), ("tg", TG_WORDS)] {
+        if len(re.findall(words, low)) >= 2 { return code; }
+    }
+    if len(re.findall(r"ъ", low)) >= 2 or re.search(r"\b(?:съм|ще|във|със|аз)\b", low) { return "bg"; }
+    return "ru";
+}
+
 """Language from the dominant non-Latin script. Returns (code, confidence) or ("", 0.0)."""
 def detect_script(text: str) -> tuple {
     counts: dict = {};
@@ -1093,23 +1147,7 @@ def detect_script(text: str) -> tuple {
             code = "ar";
         }
     } elif top == "cyrillic" {
-        if re.search(r"[әғқңұһӘҒҚҢҰҺ]", text) {
-            code = "kk";
-        } elif re.search(r"[өүӨҮ]", text) {
-            code = "mn";
-        } elif re.search(r"[іїєґІЇЄҐ]", text) {
-            code = "uk";
-        } elif re.search(r"[ђћљњџјЂЋЉЊЏЈ]", text) {
-            code = "sh";
-        } elif re.search(r"[ѓќѕЃЌЅ]", text) {
-            code = "mk";
-        } elif re.search(r"ў", text) {
-            code = "be";
-        } elif len(re.findall(r"ъ", text.lower())) >= 2 or re.search(r"\b(?:съм|ще|във|със|аз)\b", text.lower()) {
-            code = "bg";
-        } else {
-            code = "ru";
-        }
+        code = cyrillic_language(text);
     } elif top == "devanagari" {
         # Nepali first: its "मलाई" contains Marathi's "मला".
         if re.search(r"छ[।\s]|छु|छैन|मलाई|हुन्छ|छौं|चाहिन्छ", text) {
@@ -1219,7 +1257,7 @@ scores when the language has no lexicon.
 """
 def route_i18n(code: str, low: str) -> dict {
     out: dict = {"scores": {"food": 0.0, "housing": 0.0, "healthcare": 0.0, "legal": 0.0, "money": 0.0}, "flags": [], "urgent": False, "spans": []};
-    lex = LEX.get(code);
+    lex = lexicon_for(code);
     if not lex {
         return out;
     }
@@ -1408,8 +1446,9 @@ def need_focus(low: str, start: int, end: int) -> bool {
 # counts (FY2024: Spanish, Portuguese, Haitian Creole, Russian, Mandarin,
 # Punjabi, Turkish, Arabic, Mam, …) and refugee arrival languages.
 #   tier "instant"      routed by the engine with no model (lexicon above)
-#   tier "translate"    full answer machine-translated by NVIDIA Riva Translate v2
-#   tier "llm"          routed/narrated by a multilingual LLM (Gemma 4: 140+ languages)
+#   tier "llm"          no lexicon: with a message catalog the answer is still in
+#                       the language; without one it is in English, unless the
+#                       operator named a translation model (llm/translate.jac)
 #   tier "interpreter"  mostly spoken languages machines don't handle reliably:
 #                       answer in `fallback` + a card asking for a free interpreter
 # [code, English name, endonym, note, fallback]
@@ -1458,8 +1497,6 @@ glob IMMIGRANT_LANGUAGES: list = [
     ["tzh", "Tseltal / Tsotsil", "Bats'il k'op", "Chiapas", "es"], ["cab", "Garifuna", "Garifuna", "Honduras, Belize", "es"],
     ["myn", "Mayan language (unspecified)", "Maya", "pick yours below", "es"]
 ];
-# Languages whose full answer NVIDIA Riva Translate v2 translates (English → 36).
-glob RIVA_CODES: dict = {"cs": "cs", "da": "da", "de": "de", "el": "el", "es": "es-us", "fi": "fi", "fr": "fr", "hu": "hu", "it": "it", "lt": "lt", "lv": "lv", "nl": "nl", "no": "no", "pl": "pl", "pt": "pt-br", "ro": "ro", "ru": "ru", "sk": "sk", "sv": "sv", "zh": "zh-cn", "yue": "zh-tw", "ja": "ja", "hi": "hi", "ko": "ko", "et": "et", "sl": "sl", "bg": "bg", "uk": "uk", "sh": "hr", "ar": "ar", "vi": "vi", "tr": "tr", "id": "id", "th": "th"};
 # Mostly spoken languages without reliable machine translation today.
 glob INTERPRETER_CODES: list = ["mam", "quc", "kjb", "kek", "cak", "knj", "cac", "ixl", "mix", "zap", "trs", "nah", "tsz", "tzh", "cab", "myn", "qu", "din", "nus", "chk", "mh", "ch", "cnh", "kac", "bm", "ee"];
 
@@ -1473,12 +1510,11 @@ def language_info(code: str) -> dict {
     names = language_name(c);
     tier = "llm";
     if c in ["en", "es"] or c in LEX { tier = "instant"; }
-    elif c in RIVA_CODES { tier = "translate"; }
     if c in INTERPRETER_CODES { tier = "interpreter"; }
     return {
         "code": c, "name": str(row[1]) if row else str(names[0]), "endonym": str(row[2]) if row else str(names[1]),
         "note": str(row[3]) if row else "", "fallback": (str(row[4]) if row and row[4] else ("es" if tier == "interpreter" else "")),
-        "tier": tier, "riva": str(RIVA_CODES.get(c, "")),
+        "tier": tier,
         # A message catalog (data/i18n): the whole answer is composed in this
         # language on the first response, not translated afterwards.
         "catalog": bool(c and has_messages(c) and tier != "interpreter"),

@@ -294,7 +294,7 @@ def:pub ClientApp -> JsxElement {
                 />}
                 {active_tab == "graph" and <GraphViz walker_events={walker_events} user_id={user_id}/>}
                 {active_tab == "plan" and <ActionPlan user_id={user_id} walker_events={walker_events}/>}
-                {active_tab == "telemetry" and <TelemetryPanel walker_events={walker_events} user_id={user_id}/>}
+                {active_tab == "telemetry" and <TelemetryPanel walker_events={walker_events} user_id={user_id} platform={platform}/>}
                 {active_tab == "impact" and <ImpactReport/>}
             </main>
             <footer

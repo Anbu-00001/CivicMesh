@@ -8,7 +8,7 @@ panel shows an empty-state explanation.
 sv import from walkers.critique { ReflectionReadWalker }
 import from "@jac/runtime" { jacSpawn }
 
-def:pub TelemetryPanel(walker_events: list, user_id: str = "") -> JsxElement {
+def:pub TelemetryPanel(walker_events: list, user_id: str = "", platform: Any = None) -> JsxElement {
     # Reflexion-style self-reflection panel state. Populated by
     # ReflectionReadWalker on mount and whenever walker_events grows
     # (i.e. when a new chat turn writes a fresh SessionInsight).
@@ -36,6 +36,13 @@ def:pub TelemetryPanel(walker_events: list, user_id: str = "") -> JsxElement {
         "MemoryWalker":      {"icon": "🧠", "color": "#FFB344"},
         "EscalationWalker":  {"icon": "⚡", "color": "#FF4444"}
     };
+    # What is left of the optional AI models (walkers/platform.jac). Two of them
+    # were retired in 2026-11 and this panel kept naming them for a month.
+    models: Any = platform["models"] if (platform and platform["models"]) else {"state": "", "summary": [], "gone": []};
+    model_words: dict = {"off": "Off", "ok": "Ready", "reduced": "Ready", "none": "None left", "key_refused": "Key refused"};
+    model_note: str = "AI summary models"
+        + (" · " + str(models["summary"][0]) if len(models["summary"]) > 0 else "")
+        + (" · retired: " + str(models["gone"].join(", ")) if len(models["gone"]) > 0 else "");
     walker_order: list[str] = [
         "IntakeWalker", "EligibilityWalker", "NavigationWalker",
         "MemoryWalker", "EscalationWalker"
@@ -78,7 +85,7 @@ def:pub TelemetryPanel(walker_events: list, user_id: str = "") -> JsxElement {
         "IntakeWalker": {
             "input": "Latest message + case carried from earlier turns",
             "output": "Profile{category, urgency, income, household, age, location, status} + evidence spans",
-            "stub": "engine/i18n.jac + parse.jac (script + lexicon language ID, 75 languages) · understand_message() only if nothing routes, 3.5 s deadline",
+            "stub": "engine/i18n.jac + parse.jac (script + lexicon language ID, 75 languages) · understand_message() only if the operator allows it and nothing routes, 3.5 s deadline",
             "tools": False
         },
         "EligibilityWalker": {
@@ -229,10 +236,10 @@ def:pub TelemetryPanel(walker_events: list, user_id: str = "") -> JsxElement {
                 >
                     <div style={{"fontSize": "20px", "marginBottom": "5px"}}>⚡</div>
                     <div style={{"fontSize": "22px", "fontWeight": "600", "color": "#FFE500"}}>
-                        gpt-oss-20b · Gemma 4
+                        {str(model_words[str(models["state"])]) if model_words[str(models["state"])] else "–"}
                     </div>
                     <div style={{"fontSize": "11px", "color": "rgba(255,255,255,0.62)", "marginTop": "3px"}}>
-                        Model pool, when a key is set
+                        {model_note}
                     </div>
                 </div>
             </div>

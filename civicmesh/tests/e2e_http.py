@@ -166,9 +166,15 @@ for code, msg in NATIVE:
     check(f"F {code}: detected, answer + question + chips composed natively", ok,
           (dn["language"] + "/" + dn["reply_language"] + " · " + dn["question"]["text"][:40]) if dn else "no data")
 
-# ---- G. Without a catalog: English answer, translated after ----
-dg, _ = turn(uid, tok, "Kailangan ko ng pagkain", pref="ceb")
-check("G1 language without a catalog (Cebuano, picked): English reply for the translator", dg and dg["reply_language"] == "en" and dg["language"] == "ceb",
+# ---- G. Without a catalog: English answer, and the page says so ----
+# This was Cebuano until it got a catalog (2026-12-31). Oromo's draft failed the blind reading.
+dg, _ = turn(uid, tok, "I need food", pref="om")
+check("G1 language without a catalog (Oromo, picked): an English reply that knows the language", dg and dg["reply_language"] == "en" and dg["language"] == "om",
+      (dg["language"] + "/" + dg["reply_language"]) if dg else "")
+check("G2 with no translation model the server promises none, and the interpreter card is there",
+      dg and dg["llm"]["translate"] is False and "Oromo" in dg["interpreter"].get("en", ""), dg["llm"] if dg else "")
+dg, _ = turn(uid, tok, "I need food", pref="ceb")
+check("G3 Cebuano, a draft catalog since 2026-12-31: the whole answer is in it", dg and dg["reply_language"] == "ceb" and "food bank" in dg["reply_en"].lower() + dg["reply"].lower(),
       (dg["language"] + "/" + dg["reply_language"]) if dg else "")
 
 # ---- H. Interpreter tier ----
@@ -188,8 +194,10 @@ pf, _ = walker("PlatformWalker", {}, tok)
 check("K1 platform reports native-answer languages", pf and pf.get("languages_native", 0) >= 50, pf.get("languages_native") if pf else "")
 check("K1b platform says whether answers can be translated (the menu warns when not)", pf and isinstance(pf.get("translator"), bool), pf.get("translator") if pf else "")
 cat = {l["code"]: l for l in pf.get("languages", [])} if pf else {}
-check("K2 picker marks catalog languages (zh yes, ceb no, mam interpreter)",
-      cat.get("zh", {}).get("catalog") is True and cat.get("ceb", {}).get("catalog") is False and cat.get("mam", {}).get("catalog") is False)
+check("K2 picker marks catalog languages (zh yes, om no, mam interpreter)",
+      cat.get("zh", {}).get("catalog") is True and cat.get("om", {}).get("catalog") is False and cat.get("mam", {}).get("catalog") is False)
+check("K4 with no key nothing is offered or broken: models off, no summary promised", pf and pf["models"]["state"] == "off" and pf["translator"] is False and di["llm"]["narrate"] is False,
+      pf.get("models") if pf else "")
 lz, ms = walker("LocalizeWalker", {"text": "", "language": "zh", "strings": []}, tok)
 check("K3 LocalizeWalker with nothing to do returns at once", lz is not None and ms < 3000, f"{ms:.0f} ms")
 
@@ -411,6 +419,7 @@ for bad in ["xx", "..%2f..%2fetc%2fpasswd", "en.json", "ar/../en"]:
 
 hz = json.load(urllib.request.urlopen(H + "/healthz", timeout=20))
 check("H1 the health check tests data, disk, database and engine", hz["status"] == "ok" and sorted(hz["checks"]) == ["data", "database", "disk", "engine"], hz)
+check("H2 it also says what is left of the optional AI models, and never fails for them", hz.get("optional", {}).get("ai_summary_models") in ("off", "ok", "reduced", "none", "key_refused"), hz)
 # The route for someone with no account: no token, a real answer, nothing stored (blind audit F24).
 def guest(msg):
     req = urllib.request.Request(H + "/walker/GuestIntakeWalker", json.dumps({"conversation": msg, "user_id": "x", "prior": {}}).encode(), {"Content-Type": "application/json"}, method="POST")

@@ -1,6 +1,6 @@
 # Deploying CivicMesh
 
-The live copy runs on a Hugging Face Docker Space: `git push hf main` builds the root `Dockerfile` there, and the app listens on 7860. Set `NVIDIA_NIM_API_KEY` (the name litellm reads) as a Space secret if you want model summaries; everything else works without it. The rest of this page covers Render, the other path that has been tried, on its free tier with no credit card, from a clean machine to a live URL in about 15 minutes.
+The live copy runs on a Hugging Face Docker Space: `git push hf main` builds the root `Dockerfile` there, and the app listens on 7860. No key is needed. With `NVIDIA_NIM_API_KEY` (the name litellm reads) as a Space secret, English answers get an optional AI summary; NVIDIA licenses its free key for testing, not production ([terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf), 1.2 and 1.4), so a public app should leave it out or use a provider whose terms cover it. Never delete and recreate the Space: Hugging Face now asks for a paid plan to create a Docker Space ([its docs](https://huggingface.co/docs/hub/spaces-overview), read 2026-12-31). The rest of this page covers Render, the other path that has been tried, on its free tier with no credit card, from a clean machine to a live URL in about 15 minutes.
 
 ## What you get on Render's free plan
 
@@ -15,8 +15,7 @@ What this means for CivicMesh: the SQLite anchor store at `civicmesh/.jac/data/a
 ## Prerequisites
 
 1. **A GitHub account** with this repo pushed to it (public or private).
-2. **A free NVIDIA NIM key** from <https://build.nvidia.com> (sign-in with email; no card).
-3. **(Optional) Featherless.AI key** from <https://featherless.ai> for transparent LLM fallback when NIM rate-limits.
+2. **(Optional) A model key**, only for the AI summary under English answers: a free NVIDIA trial key from <https://build.nvidia.com> for testing, or a Groq key.
 
 ## One-time setup
 
@@ -26,10 +25,7 @@ What this means for CivicMesh: the SQLite anchor store at `civicmesh/.jac/data/a
 
 3. **New → Blueprint** in the Render dashboard. Connect your CivicMesh repo. Render reads `render.yaml` and previews the service it's about to create — confirm.
 
-4. **Set the two secret env vars** in the Render dashboard (Service → Environment):
-   - `NVIDIA_NIM_API_KEY` = `nvapi-...`
-   - `FEATHERLESS_API_KEY` = `fwl-...` *(optional but recommended)*
-   These are flagged `sync: false` in `render.yaml`, so Render won't try to read them from the repo.
+4. **Secrets are optional.** Render asks for the ones flagged `sync: false` in `render.yaml`; leave them blank for an app with no model at all.
 
 5. Click **Manual Deploy → Deploy latest commit**.
 
@@ -44,7 +40,7 @@ Once Render shows **Live**, open `https://civicmesh.onrender.com/cl/app` (substi
 | *"I need food assistance for my family"* | NavigationWalker plan — SNAP, WIC, food bank with phone numbers |
 | *"Who do I call for a domestic-violence safe house?"* | Leads with **1-800-799-7233** |
 | *"Necesito ayuda con la renta"* | Spanish input → Spanish reply |
-| *"இன்று நான் எங்கே உணவு பெறுவது?"* | Tamil, routed without an LLM → food programs, then a Tamil summary |
+| *"இன்று நான் எங்கே உணவு பெறுவது?"* | Tamil, routed without an LLM → food programs, the whole answer in Tamil |
 | *"I lost my job and need legal help to avoid eviction"* | routes to **legal** + housing, with local housing authorities from HUD open data |
 
 If you get a generic "Page Not Found" right after deploy, the container is mid-boot. Wait 30 s and reload.
@@ -57,8 +53,8 @@ Rate limits and tokens live in one process, so run one instance. Two instances w
 
 ## Memory and rate-limit notes
 
-- **512 MB is tight** but fits because model inference is remote (NIM API) and the eligibility engine is pure Python-level math.
-- **NVIDIA NIM free tier** rate-limits at ~40 RPM. A chat turn makes **one** LLM call, the background summary, and it never contains the person's message. A message the engine can't place gets a "what do you need?" question, with no model call; only an operator who sets `CIVICMESH_MODEL_READS_MESSAGES=1` adds a routing call that reads it. Rate limits don't block answers: at worst the summary is skipped.
+- **512 MB is tight** but fits because no model runs on the server and the eligibility engine is pure Python-level math.
+- **NVIDIA NIM free tier** rate-limits at ~40 RPM. With a key, an English chat turn makes at most **one** LLM call, the background summary, and it never contains the person's message. A message the engine can't place gets a "what do you need?" question, with no model call; only an operator who sets `CIVICMESH_MODEL_READS_MESSAGES=1` adds a routing call that reads it. Rate limits don't block answers: at worst the summary is skipped.
 - **Sleep behavior:** if you set a `healthCheckPath`, use `/healthz` (the blueprint uses Render's TCP check). Render pings it every minute. If the page returns 200, the service is considered awake. To prevent sleep during a scheduled demo, hit any page yourself (or use a cron-ping service like [cron-job.org](https://cron-job.org)) in the 15 min leading up to it.
 
 ## Abuse protection settings
@@ -78,7 +74,7 @@ survive a restart (they otherwise end with the rest of a free Space's state).
 | `CIVICMESH_SIGNING_KEY` | Signs the narration and translation tokens |
 | `SYSTEM_USER_PASSWORD` | jac-scale's internal scheduler account |
 
-**Monitoring.** Point an uptime monitor at `/healthz`. It answers 503 and names the failed check (`data`, `disk`, `database`, `engine`), and the change is logged as `civicmesh_health_degraded`. `CIVICMESH_RETENTION_DAYS` (default 30, 0 turns it off) removes idle visitors, checked hourly.
+**Monitoring.** Point an uptime monitor at `/healthz`. It answers 503 and names the failed check (`data`, `disk`, `database`, `engine`), and the change is logged as `civicmesh_health_degraded`. `optional.ai_summary_models` says how the summary models are doing and never causes a 503: `off` (no key), `ok`, `reduced` (some retired, the next one answers), `none` (all retired) or `key_refused`. `CIVICMESH_RETENTION_DAYS` (default 30, 0 turns it off) removes idle visitors, checked hourly.
 
 **Client address.** `CIVICMESH_TRUSTED_PROXY_HOPS` (default `1` on a Hugging Face Space, otherwise `0`): how many
 `X-Forwarded-For` entries the proxy in front appends. Hugging Face appends one
@@ -144,12 +140,12 @@ unaffected.
 | `CIVICMESH_LLM_MAX_TOKENS_PER_DAY` | 2000000 | Estimated tokens per day (prompt length / 4 + requested output, corrected by reported usage) |
 | `CIVICMESH_LLM_MAX_REQUEST_TOKENS` | 8000 | Largest single request |
 | `CIVICMESH_LLM_MAX_CONCURRENT` | 4 | Model calls at once |
-| `CIVICMESH_NARRATE_TIMEOUT_S` | 25 | Seconds each model gets for a narration (the answer is already on screen, so this isn't on the critical path). Two models must fit in the gateway's 60 s limit for model calls |
-| `CIVICMESH_POLYGLOT_LEAD_TIMEOUT_S` | 10 | Seconds the long-tail lead (Gemma 4) gets for a narration or translation before its fallback is tried. On 2026-10-29 Gemma timed out at 25 s on every call, before the fallback that answered |
+| `CIVICMESH_NARRATE_TIMEOUT_S` | 10 | Seconds each model gets for a summary (the answer is already on screen, so nobody waits for it). All the listed models together must fit in the gateway's 60 s limit for model calls |
+| `CIVICMESH_MODEL_CHECK_S` | 21600 | How often the app compares its models with the provider's public list. `0` turns the check off |
 | `CIVICMESH_LLM_WAIT_S` | 2 | Wait for a free slot before refusing |
 | `CIVICMESH_LLM_BREAKER_FAILURES` | 5 | Consecutive failures that open the circuit |
 | `CIVICMESH_LLM_BREAKER_COOLDOWN_S` / `_MAX_COOLDOWN_S` | 60 / 900 | Open time, doubling on each re-trip up to the maximum |
-| `CIVICMESH_LLM_RETIRE_S` | 21600 | How long a model the provider answers 404 or 410 for is skipped (it never counts toward the breaker). When a provider retires a model, change `CIVICMESH_LLM_MODELS` or the defaults in `llm/stubs.jac` |
+| `CIVICMESH_LLM_RETIRE_S` | 21600 | How long a model the provider answers 404 or 410 for is skipped (it never counts toward the breaker). What to do then: [MAINTENANCE.md](./MAINTENANCE.md#when-a-model-is-retired) |
 | `CIVICMESH_LLM_SLOW_SKIP_S` | 300 | How long a model that timed out twice in a row is skipped while another model stands behind it. Those timeouts never count toward the breaker; a model with nothing behind it is never skipped |
 | `CIVICMESH_LLM_DISABLED` | 0 | `1` turns every model call off (deterministic answers only) |
 
@@ -171,7 +167,7 @@ In the Render dashboard: Service → Settings → **Delete Service** at the bott
 |---|---|---|---|
 | **Render** *(default here)* | yes / no | yes (15 min) | This guide |
 | **Koyeb** | yes / typically no, but recently asking for one on some accounts | **no** | Deploy by pointing at the same `Dockerfile`. No card requested → great if you can get past sign-up. |
-| **Hugging Face Spaces (Docker SDK)** | yes / no | only on inactivity (slower wake) | Limited to 16 GB ephemeral disk; works for the demo |
+| **Hugging Face Spaces (Docker SDK)** | existing Spaces yes; creating one now needs a paid plan | after 48 hours without use | 2 vCPU, 16 GB of memory; the disk is lost at every restart |
 | **Fly.io** | trial $5 credit then pay-as-you-go | no | Best UX but now requires a card after the trial |
 
 The `Dockerfile` and `.dockerignore` are portable — any of these platforms can run the same image. Only the platform-specific config file (`render.yaml`, `fly.toml`, etc.) needs to change.
@@ -182,6 +178,6 @@ The `Dockerfile` and `.dockerignore` are portable — any of these platforms can
 |---|---|---|
 | Build fails on `pip install` | RAM during install | Render's free-tier build has more RAM than runtime — should pass. If not, comment unused deps in `requirements.txt`. |
 | `jac build app.jac` step hangs > 8 min | bun downloading deps | First build is slow; subsequent builds reuse cached layers. |
-| LLM returns 429 | NIM rate limit | Set `FEATHERLESS_API_KEY` env var and redeploy |
+| No AI summary under an answer | No key, a language other than English, no program found, or every model retired | Nothing is missing from the answer. `/healthz` and the Telemetry tab say which; see [MAINTENANCE.md](./MAINTENANCE.md#when-a-model-is-retired) |
 | Wrong language detected | missing marker words | add the case to `civicmesh/tests/golden_i18n.json`, then the words to `civicmesh/engine/i18n.jac`; run `jac run tests/eval_engine.jac` |
 | Long pause on first request | Service was asleep | Expected; wait ~30 s |

@@ -156,5 +156,11 @@
   "ui.privacy_2": "Binabasa ang mensahe mo sa server na ito para makahanap ng mga programa. Hindi ito sine-save: ang itinatago lang namin ay ang naintindihan ng sistema (uri ng tulong, gaano kaapurahan, laki ng sambahayan, kita).",
   "ui.privacy_3": "Hindi ipinapadala ang mga salita mo sa anumang AI model. Ang opsyonal na buod at salin ay isinusulat mula sa sagot ng sistema (mga pangalan ng programa, numero ng telepono, susunod na hakbang), hindi mula sa tinype mo.",
   "ui.privacy_4": "Ang mga mensahe ng krisis (pananakit sa sarili, pang-aabuso) ay sinasagot ng nakapirming code.",
-  "ui.privacy_5": "Itinatago ang kaso mo hanggang burahin mo ito, o 30 araw pagkatapos ng huli mong mensahe. Walang ads, walang pagsubaybay, walang pagbebenta."
+  "ui.privacy_5": "Itinatago ang kaso mo hanggang burahin mo ito, o 30 araw pagkatapos ng huli mong mensahe. Walang ads, walang pagsubaybay, walang pagbebenta.",
+  "r.why": "**Bakit ito:** {reason}",
+  "why.situation": "Ginawa ito para sa mga sitwasyong gaya ng sa inyo.",
+  "why.income": "Mukhang sapat na mababa ang inyong kita.",
+  "why.age": "Pasok ang inyong edad.",
+  "why.children": "Para ito sa mga pamilyang may mga anak.",
+  "why.no_limit": "Wala itong limitasyon sa kita."
 }

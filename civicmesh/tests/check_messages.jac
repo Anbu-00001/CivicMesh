@@ -49,6 +49,12 @@ with entry {
                 fails.append(code + ": bold markers differ in " + k);
             }
         }
+        # 988's text line is in English and Spanish only, so every other catalog
+        # says to call, and which English word gets a free interpreter. Copying
+        # the English sentence would send people to a line that can't read them.
+        if code != "es" and not re.search("[\"“„«「『][A-Z][A-Za-z ]+[\"”“»」』]", str(t.get("r.crisis_net", ""))) {
+            fails.append(code + ": r.crisis_net doesn't say which word to tell 988 for an interpreter");
+        }
         extra = [k for k in t.keys() if not k.startswith("_") and k not in en];
         if extra { fails.append(code + ": keys not in en.json: " + ", ".join(extra)); }
         qs = " ".join([str(t.get(k, "")) for k in keys if k.startswith("q.")]);

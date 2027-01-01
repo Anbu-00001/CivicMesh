@@ -156,5 +156,11 @@
   "ui.privacy_2": "Ihre Nachricht wird auf diesem Server gelesen, um Programme zu finden. Sie wird nicht gespeichert: Wir behalten nur, was das System verstanden hat (Art der Hilfe, Dringlichkeit, Haushaltsgröße, Einkommen).",
   "ui.privacy_3": "Ihre Worte werden an kein KI-Modell geschickt. Die optionale Zusammenfassung und Übersetzung entstehen aus der Antwort des Systems (Programmnamen, Telefonnummern, nächster Schritt), nicht aus Ihrem Text.",
   "ui.privacy_4": "Krisennachrichten (Selbstverletzung, Misshandlung) beantwortet fester Code.",
-  "ui.privacy_5": "Ihr Fall bleibt gespeichert, bis Sie ihn löschen, oder 30 Tage nach Ihrer letzten Nachricht. Keine Werbung, kein Tracking, kein Verkauf."
+  "ui.privacy_5": "Ihr Fall bleibt gespeichert, bis Sie ihn löschen, oder 30 Tage nach Ihrer letzten Nachricht. Keine Werbung, kein Tracking, kein Verkauf.",
+  "r.why": "**Warum dieses:** {reason}",
+  "why.situation": "Es ist für Situationen wie Ihre gedacht.",
+  "why.income": "Ihr Einkommen scheint niedrig genug zu sein.",
+  "why.age": "Ihr Alter passt.",
+  "why.children": "Es ist für Familien mit Kindern.",
+  "why.no_limit": "Es gibt keine Einkommensgrenze."
 }

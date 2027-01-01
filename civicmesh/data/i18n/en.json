@@ -157,9 +157,15 @@
   "ui.tab_chat": "Chat",
   "ui.tab_plan": "Action Plan",
   "ui.get_help": "Get help now",
-  "ui.privacy_1": "You're anonymous: this browser holds a random login, and nobody asks who you are.",
+  "ui.privacy_1": "You're anonymous: this browser holds a random ID, and nobody asks who you are.",
   "ui.privacy_2": "Your message is read on this server to find programs. It is not saved: we keep only what the engine understood (the kind of help, how urgent, household size, income).",
   "ui.privacy_3": "Your words are not sent to any AI model. The optional summary and translation are written from the engine's answer (program names, phone numbers, the next step), not from what you typed.",
-  "ui.privacy_4": "Crisis messages (self-harm, abuse) are answered by fixed code.",
-  "ui.privacy_5": "Your case is kept until you delete it, or 30 days after your last message. No advertising, no tracking, no selling."
+  "ui.privacy_4": "Crisis messages (self-harm, abuse) get a fixed answer, written in advance.",
+  "ui.privacy_5": "Your case is kept until you delete it, or 30 days after your last message. No advertising, no tracking, no selling.",
+  "r.why": "**Why this one:** {reason}",
+  "why.situation": "It is made for situations like yours.",
+  "why.income": "Your income looks low enough.",
+  "why.age": "Your age fits.",
+  "why.children": "It is for families with children.",
+  "why.no_limit": "It has no income limit."
 }

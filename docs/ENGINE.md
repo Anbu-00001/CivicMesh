@@ -19,8 +19,8 @@ flowchart TD
     Q -->|no| ASK[Ask: what do you need help with?<br/>+ four quick replies<br/>the words are not sent to a model]:::ok
     ASK -.->|only if an operator opts in| LLM[Routing model · 3.5 s cap]:::llm
     ANS --> TIER{Support tier}:::det
-    TIER -->|message catalog · 51| NATIVE[Composed in the language:<br/>answer · question · quick replies<br/>chips · labels · crisis lines]:::ok
-    TIER -->|no catalog yet| GEM[Translated after the answer:<br/>Riva Translate / Gemma 4]:::llm
+    TIER -->|message catalog · 69| NATIVE[Composed in the language:<br/>answer · question · quick replies<br/>chips · labels · crisis lines]:::ok
+    TIER -->|no catalog yet · 16| CARD2[Answer in English<br/>+ interpreter card]:::human
     TIER -->|spoken-only| CARD[Answer in Spanish / English<br/>+ interpreter card]:::human
     MAYAN --> CARD
 
@@ -34,9 +34,9 @@ flowchart TD
 
 | Tier | Languages | What happens |
 |---|---|---|
-| **Native** | **51** with a message catalog: English, Spanish, Chinese (Simplified), Cantonese (Traditional), Vietnamese, Korean, Tagalog, Russian, Ukrainian, Arabic, Persian, Haitian Creole, Portuguese, French, Polish, Hindi, Urdu, Bengali, Punjabi, Gujarati, Telugu, Tamil, Malayalam, Nepali, Japanese, Khmer, Hmong, Somali, Amharic, Tigrinya, Burmese, Thai, Lao, German, Italian, Greek, Armenian, Romanian, Turkish, Indonesian, Swahili, Pashto, Bosnian/Croatian/Serbian, Dutch, Czech, Slovak, Hungarian, Bulgarian, Lithuanian, Latvian, Albanian | The first response is entirely in the language: the answer, plan steps, follow-up question, quick replies, chips, card labels and crisis lines |
+| **Native** | **69** with a message catalog: English, Spanish, Chinese (Simplified), Cantonese (Traditional), Vietnamese, Korean, Tagalog, Russian, Ukrainian, Arabic, Persian, Haitian Creole, Portuguese, French, Polish, Hindi, Urdu, Bengali, Punjabi, Gujarati, Telugu, Tamil, Malayalam, Nepali, Japanese, Khmer, Hmong, Somali, Amharic, Tigrinya, Burmese, Thai, Lao, German, Italian, Greek, Armenian, Romanian, Turkish, Indonesian, Swahili, Pashto, Bosnian/Croatian/Serbian, Dutch, Czech, Slovak, Hungarian, Bulgarian, Lithuanian, Latvian, Albanian, Hebrew, Yiddish, Macedonian, Belarusian, Georgian, Kazakh, Kyrgyz, Uzbek, Tajik, Mongolian, Marathi, Kannada, Sinhala, Malay, Hindi in Latin letters, Cebuano, Yoruba, Central Kurdish (Sorani) | The first response is entirely in the language: the answer, plan steps, follow-up question, quick replies, chips, card labels and crisis lines |
 | **Instant** | **75**: English, Spanish, Chinese (Mandarin and written Cantonese), Tagalog, Cebuano, Ilocano, Vietnamese, Arabic, French, Haitian Creole, Korean, Russian, Ukrainian, Portuguese, Cape Verdean Creole, German, Italian, Polish, Hindi, Urdu, Punjabi, Bengali, Gujarati, Telugu, Tamil, Malayalam, Kannada, Marathi, Nepali, Persian (Farsi/Dari), Pashto, Kurdish (Sorani and Kurmanji), Turkish, Hebrew, Yiddish, Greek, Armenian, Georgian, Romanian, Albanian, Bosnian/Croatian/Serbian (both scripts), Bulgarian, Czech, Slovak, Hungarian, Dutch, Kazakh, Uzbek, Mongolian, Japanese, Thai, Lao, Khmer, Burmese, Hmong, Indonesian, Amharic, Tigrinya, Oromo, Somali, Swahili, Kinyarwanda/Kirundi, Lingala, Yoruba, Igbo, Hausa, Twi, Wolof, Fula, Samoan, Tongan, Jamaican Patois, Quechua; plus romanized Hindi and Tamil | Language and need identified in a few milliseconds, with the user's own words highlighted |
-| **Translated** | Routed languages without a catalog yet (Cebuano, Ilocano, Kurdish, Hebrew, Yiddish, Georgian, Kazakh, Uzbek, Oromo, Kinyarwanda, Yoruba, Igbo, Hausa, …) and the rest of the 111 | The answer arrives in English at once; the short strings, then the full answer, are translated by **Gemma 4 31B** (Riva Translate where it covers the language) — with an honest "didn't arrive in time" note and a retry button if the free endpoint is slow |
+| **English for now** | **16** without a catalog: Oromo, Kinyarwanda, Hausa, Igbo, Lingala, Ilocano, Samoan, Tongan, Twi, Wolof, Fula, Karen, Kurmanji Kurdish, Cape Verdean Creole, Jamaican Patois and Tamil in Latin letters | The answer in English, a line saying so, and an interpreter card that is already open. Ten had a draft that failed the check below; for six the drafting model said it couldn't write one. An operator who has a translation model they trust can name it in `CIVICMESH_POLYGLOT_MODELS`, and it then translates after the answer is on screen |
 | **Interpreter card** | **26** mostly spoken languages without reliable machine translation today: Mam, K'iche', Q'anjob'al, Q'eqchi', Kaqchikel, Akateko, Chuj, Ixil, Mixtec, Zapotec, Triqui, Nahuatl, Purépecha, Tseltal/Tsotsil, Garifuna, Quechua, Dinka, Nuer, Chuukese, Marshallese, Chamorro, Chin, Kachin, Bambara, Ewe, and "Mayan language (unspecified)" | The answer comes in the language most speakers also use (Spanish for Mesoamerican languages), plus a card to show staff: *"I speak Mam. Please get me a free Mam interpreter."* |
 
 A picker in the chat header lists all 111 languages by their own names, for when detection guesses wrong or the language is spoken rather than written.
@@ -49,7 +49,7 @@ A picker in the chat header lists all 111 languages by their own names, for when
 - **Chips and quick replies** show the catalog label but send the English payload the engine parses, with the case language pinned. Tapping one continues the same case in the same language.
 - **Right-to-left scripts** get phone numbers wrapped in a left-to-right isolate, so "1-800-221-5689" is not reordered into "5689-221-800-1" in Arabic, Persian, Urdu or Pashto.
 - **Crisis lines** are composed too, and for 988 and the domestic-violence hotline they add "interpreters are free: say *Chinese (Mandarin)* when someone answers" — both lines interpret 200+ languages.
-- Languages without a catalog still get the old path: the answer in English at once, then the short strings and the full answer translated, with a retry button if the translator is slow.
+- **A draft has to survive being read back.** For the 18 languages added in December 2026, one model wrote the draft and another, shown only the draft, put it back into English. A safety line that came back with a different meaning was reworded and read again by a model that hadn't seen it, and a language that still had a wrong one was left out: Hausa read back "First, your health", and Kinyarwanda a clinic "that pays according to income". This catches gross mistakes. It is machines checking machines, not a native review.
 
 **Facts in the user's language.** Routing was multilingual, but income, household size, age, status and location were read with English and Spanish patterns only. A Chinese speaker who wrote "我住在休斯顿，每月收入1500美元，家里3个人" had the need routed and was then asked where they live. `engine/facts_i18n.jac` reads the same facts beyond English and Spanish: income and household size in about half the routed languages, age and status in fewer.
 
@@ -67,15 +67,15 @@ A picker in the chat header lists all 111 languages by their own names, for when
 - **What the person asks for outweighs context:** "the shelter gave us a bed, now I need a doctor" routes to healthcare.
 - **Generic "home" words are weak evidence** (घर, வீடு, بيت, bahay, ile, wasi), so "no food at home" stays food.
 
-**Why a catalog, a translation model *and* an LLM.** A reviewed catalog is instant and exact but only covers fixed sentences; dedicated translation models are more faithful than chat models, but none covers the whole population:
+**What the hosted models are for.** One thing: an optional two- or three-sentence summary under an English answer. Three have been retired under us (Mistral-Nemotron, then gpt-oss-20b on 2026-11-18 and Gemma 4 on 2026-11-24), so none is allowed to carry anything a person needs. Tested on 2026-12-31 with made-up cases, thinking switched off (with it on they took 5 to 12 s and often returned nothing):
 
-| Model | Languages | Role here |
+| Model | Role here | Median, slowest |
 |---|---|---|
-| Message catalog (data/i18n) | 51 | First choice: no model at all, instant, reviewable |
-| NVIDIA Riva Translate 4B Instruct v2 (NIM) | English + 36 | Languages it covers that have no catalog yet: Danish, Finnish, Norwegian, Swedish, Estonian and Slovenian; measured 8–10 s per segment on the free tier |
-| Gemma 4 31B (NIM) | pre-trained on 140+ | The long tail: short strings, full-answer translation and summaries; second in the English summary chain |
-| Meta NLLB-200 | 202 | Not used: CC-BY-NC (non-commercial), not on NIM, and trained on no Mayan languages |
-| gpt-oss-20b (NIM) | mostly English | English summaries (first choice); last-resort translation fallback. Replaced Mistral-Nemotron, which NVIDIA retired (410) |
+| Message catalog (data/i18n) | The whole answer in 69 languages, and in English for the rest. No model | none |
+| Nemotron 3.5 Super VL 120B, 3 Ultra 550B, 3 Nano Omni 30B, 3.5 Lightning 30B (NVIDIA) | The summary, in this order. All four got 11 of 11 summaries through the guards | 0.9 to 1.2 s, 4.3 s |
+| gpt-oss-20b on Groq | The summary, first, when an operator sets `GROQ_API_KEY`. Not run here | not measured |
+
+Reading the output by hand mattered more than the automatic score. A model that passed all 28 checks told a Tagalog speaker to call an agency in the Philippines, a Korean summary said immigration status isn't important, and with no program to offer all four invented an "Emergency Assistance Program". So summaries are English only, need a first step from the engine, and are dropped unless they name it. The largest of them, asked to put our lines in the smaller languages back into English, got about a fifth of the words right in Oromo and a third in Hausa and Kinyarwanda, which is why none of them translates either. Meta's NLLB-200 covers 202 languages but is licensed for non-commercial use only (CC-BY-NC).
 
 **Interpreter rights.** The March 2025 order naming English the official language (EO 14224) revoked the older federal language-access order (EO 13166), but not the laws:
 - Title VI of the Civil Rights Act, with *Lau v. Nichols*, bars national-origin discrimination, including language, in federally funded programs.

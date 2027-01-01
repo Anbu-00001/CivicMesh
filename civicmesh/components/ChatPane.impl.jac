@@ -182,7 +182,9 @@ impl ChatPane.sendMessage(text_override: str = "", answering: str = "", display:
     # the short strings (fast) and the full answer (slower) translated after.
     # Translation and the local search need an account: the no-account route has neither.
     if data["guest"] { return; }
-    if code and code != "en" and code != "es" and li["tier"] != "interpreter" and str(data["reply_language"]) != code {
+    # And only when the server says it has a model to translate with; without
+    # one the page says so instead of trying (renderResult).
+    if llm and llm["translate"] and code and code != "en" and code != "es" and li["tier"] != "interpreter" and str(data["reply_language"]) != code {
         localizeStrings(bot_id, data);
         localize(bot_id, data);
     }
@@ -264,11 +266,11 @@ impl ChatPane.renderLangPicker -> JsxElement {
     langs: list = list(platform["languages"]) if (platform and platform["languages"]) else lang_fallback;
     # Unmarked: the whole answer is composed in that language (message
     # catalog). Others are translated after the answer arrives.
-    tier_mark: dict = {"instant": " · translated", "translate": " · translated", "llm": " · AI-translated", "interpreter": " · interpreter card"};
-    # No translation key on this server: say so in the menu, before anyone
-    # picks Marathi and gets English (blind audit C5).
+    tier_mark: dict = {"instant": " · AI-translated", "llm": " · AI-translated", "interpreter": " · interpreter card"};
+    # No translation model on this server: say so in the menu, before anyone
+    # picks Oromo and gets English (blind audit C5).
     if platform and platform["translator"] == False {
-        tier_mark = {"instant": " · answers in English for now", "translate": " · answers in English for now", "llm": " · answers in English for now", "interpreter": " · interpreter card"};
+        tier_mark = {"instant": " · answers in English for now", "llm": " · answers in English for now", "interpreter": " · interpreter card"};
     }
     return
         <select
@@ -720,7 +722,7 @@ impl ChatPane.renderResult(msg: dict, idx: int, is_last: bool) -> JsxElement {
             </span>
         </div>;
     } elif narr and narr["status"] == "pending" {
-        summary_block = <div className="cm-narration cm-narration-pending">{("✦ Writing this in " + str(lname[1]) + "…") if foreign else "✦ Writing a personalized summary…"}</div>;
+        summary_block = <div className="cm-narration cm-narration-pending">{("✦ Writing this in " + str(lname[1]) + "…") if foreign else "✦ Writing a short AI summary…"}</div>;
     }
     can_save: bool = (not held_back) and (not private_on) and len(shown_matches) > 0;
 
@@ -734,10 +736,10 @@ impl ChatPane.renderResult(msg: dict, idx: int, is_last: bool) -> JsxElement {
                     {[<div key={"cr" + str(i)} className="cm-crisis-item">{str(esc["crisis_resources"][i])}</div> for i in range(len(esc["crisis_resources"]) if esc["crisis_resources"] else 0)]}
                 </div>}
                 {foreign and summary_block}
-                {(foreign and narr and narr["status"] == "failed") and <div className="cm-narration cm-narration-pending">{"Couldn't reach the translator just now — here is the answer in English."}</div>}
+                {(foreign and not llm["translate"]) and <div className="cm-narration cm-narration-pending cm-no-language" role="note">{"CivicMesh can't answer in " + str(linfo["name"]) + " yet, so this answer is in English. The interpreter card below it helps you ask for a free interpreter."}</div>}
                 {interp_tier and renderInterpreter(card, True)}
                 {(loc_t and loc_t["status"] == "ok") and <div className="cm-bubble cm-bubble-translated" lang={lang}>
-                    <div className="cm-muted cm-bubble-label">{str(lname[1]) + " · full answer, translated by " + (("NVIDIA Riva Translate" if str(loc_t["data"]["model"]).includes("riva") else ("Gemma 4" if str(loc_t["data"]["model"]).includes("gemma") else "an LLM"))) + " · numbers checked"}</div>
+                    <div className="cm-muted cm-bubble-label">{str(lname[1]) + " · full answer, translated by an AI model (" + str(loc_t["data"]["model"]) + ") · numbers checked"}</div>
                     <div style={{"whiteSpace": "pre-wrap"}}>{str(loc_t["data"]["text"])}</div>
                 </div>}
                 {(loc_t and loc_t["status"] == "pending") and <div className="cm-narration cm-narration-pending">{"Translating the full answer into " + str(lname[1]) + "…"}</div>}
@@ -761,7 +763,7 @@ impl ChatPane.renderResult(msg: dict, idx: int, is_last: bool) -> JsxElement {
                         {renderRich(str(d["reply_en"]))}
                     </div>}
                 </div>
-                {((not interp_tier) and foreign) and renderInterpreter(card, False)}
+                {((not interp_tier) and foreign) and renderInterpreter(card, not llm["translate"])}
                 {len(facts) > 0 and <div className="cm-understood">
                     <span className="cm-muted">{L(ui, "ui.understood", "Understood")}</span>
                     {[<span key={"f" + str(i)} className="cm-fact">{facts[i]}</span> for i in range(len(facts))]}
@@ -1033,10 +1035,10 @@ impl ChatPane.renderPrivacy -> JsxElement {
                 {L(footerUi(), "ui.privacy_title", "Private by design — your words aren't saved or sent to AI")}
             </summary>
             <ul dir="auto">
-                <li>{L(footerUi(), "ui.privacy_1", "You're anonymous: this browser holds a random login, and nobody asks who you are.")}</li>
+                <li>{L(footerUi(), "ui.privacy_1", "You're anonymous: this browser holds a random ID, and nobody asks who you are.")}</li>
                 <li>{L(footerUi(), "ui.privacy_2", "Your message is read on this server to find programs. It is not saved: we keep only what the engine understood (the kind of help, how urgent, household size, income).")}</li>
                 <li>{L(footerUi(), "ui.privacy_3", "Your words are not sent to any AI model. The optional summary and translation are written from the engine's answer (program names, phone numbers, the next step), not from what you typed.")}</li>
-                <li>{L(footerUi(), "ui.privacy_4", "Crisis messages (self-harm, abuse) are answered by fixed code.")}</li>
+                <li>{L(footerUi(), "ui.privacy_4", "Crisis messages (self-harm, abuse) get a fixed answer, written in advance.")}</li>
                 <li>{L(footerUi(), "ui.privacy_5", "Your case is kept until you delete it, or 30 days after your last message. No advertising, no tracking, no selling.")}</li>
             </ul>
             <label className="cm-private-toggle">

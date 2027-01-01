@@ -8,7 +8,7 @@ flowchart LR
     subgraph S["Suites (tests/)"]
         direction TB
         G1[golden.json<br/>EN/ES pipeline + policy cases]:::t
-        G2[golden_i18n.json<br/>73 languages, crisis, Mayan heuristic]:::t
+        G2[golden_i18n.json<br/>76 languages, crisis, Mayan heuristic]:::t
         G3[golden_adversarial.json<br/>negation, idioms, traps, DV phrasing, income traps, disasters, long stories]:::t
         G4[golden_holdout.json<br/>written after tuning, scored first]:::t
         G5[golden_facts_i18n.json<br/>income · household · age · status · place<br/>in 20 more languages]:::t
@@ -62,7 +62,7 @@ python3 tests/browser_model.py http://localhost:7862   # headless Chrome and a f
 | Suite | Cases | Covers |
 |---|---|---|
 | `golden.json` | 60 | EN/ES full pipeline plus policy cases: refugee and SNAP, Texas childless adult and Medicaid, California expansion, 130% FPL for 4, the Alaska table, SNAP present in the plan |
-| `golden_i18n.json` | 93 | Language ID and routing in 73 languages including Cantonese, Pashto, Sorani and Kurmanji, Tigrinya, Romanian, both BCS scripts, Yoruba, Igbo, Hausa, Cebuano, Samoan, Tongan, Yiddish and Quechua. Also crisis and violence phrasing, an Estonian sentence that must stay unidentified, and the Mayan heuristic |
+| `golden_i18n.json` | 118 | Language ID and routing in 76 languages including Cantonese, Pashto, Sorani and Kurmanji, Tigrinya, Romanian, both BCS scripts, Yoruba, Igbo, Hausa, Cebuano, Samoan, Tongan, Yiddish and Quechua. Also crisis and violence phrasing, an Estonian sentence that must stay unidentified, and the Mayan heuristic |
 | `golden_adversarial.json` | 171 | Cross-category traps ("no food at home", "debt collectors about hospital bills"), negation, possession, idioms ("dying of hunger"), code-switching, romanized scripts, no-signal input, everyday domestic-violence phrasing in five languages with false-alarm guards ("打我电话" is "call me"; a pounding heart is not violence). Income traps: rent paid, a date, a zip code, "3 years"; amounts without a dollar sign; ages in words; warning signs in ten more languages; a home lost to a fire, flood or storm; 500+ character stories with one passing keyword (English and Spanish), with the same story plus a real request as the control |
 | `golden_holdout.json` | 40 | Written *after* tuning on the adversarial set, then scored before any fix |
 | `golden_facts_i18n.json` | 48 | Income, household, age, status and location stated in Chinese, Cantonese, Korean, Vietnamese, Russian, Ukrainian, Arabic, Persian, Hindi, Bengali, Punjabi, Gujarati, Telugu, Tamil, Japanese, Tagalog, Haitian Creole, French, Portuguese and Polish, with traps: rent that isn't income, "not a citizen", an abusive partner outside the household, a child's age, other-script digits, 万 multipliers, Chinese numerals (两千五百), hourly pay with stated hours, Taglish and Hinglish counts |
@@ -135,7 +135,7 @@ It also covers the live conversation that got stuck (household 3, the disability
 | Measure | Before (LLM per step) | Now |
 |---|---|---|
 | Chat turn on the live Space | 60+ s | answer on screen about 1 s after the click; server time 60–200 ms |
-| Tamil / Hindi / Chinese turn | 33 s, then an English-only reply | routed without a model: 0.25–0.5 s locally; summary in the user's language afterwards (2.5–4.2 s measured live for ta, hi, zh, vi) |
+| Tamil / Hindi / Chinese turn | 33 s, then an English-only reply | routed without a model: 0.25–0.5 s locally, the whole answer in the language |
 | LLM calls on the critical path | 7–15 sequential | 0 (a routing model only if an operator opts in) |
 | Follow-up question and chips in Chinese | English, then translated 18 s after the answer (live logs) | in the same response as the answer, from the catalog |
 

@@ -3,6 +3,9 @@ name: Catalog freshness
 # Every link and phone number against the program's own page, weekly, so the
 # catalog doesn't go stale all at once. A bot shield only reads "unconfirmed";
 # a 404, or a number gone from a page that answers, fails this and opens an issue.
+# The same for the hosted models behind the optional AI summary: two were retired
+# in 2026-11 and nobody noticed for a month. GitHub stops schedules in a public
+# repository after 60 days without activity (docs/MAINTENANCE.md).
 on:
   schedule:
     - cron: "17 9 * * 1"
@@ -27,7 +30,11 @@ jobs:
       - name: Records are recent enough
         run: python3 tests/check_verification.py
       - name: Links and phone numbers still match
-        run: python3 tools/check_contacts.py --dry-run --strict | tee contacts.txt
+        # Without pipefail this step returned tee's 0, so until 2026-12-31 it
+        # could never fail and never opened an issue.
+        run: |
+          set -o pipefail
+          python3 tools/check_contacts.py --dry-run --strict | tee contacts.txt
       - name: Open an issue
         if: failure()
         env:
@@ -35,3 +42,23 @@ jobs:
         run: |
           { echo "The weekly catalog check failed. A person should look before anyone is sent to a dead number."; echo; echo '```'; grep CHANGED contacts.txt || true; echo '```'; echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > body.md
           gh issue create --title "Catalog check failed $(date -u +%F)" --body-file body.md
+
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: The listed AI models are still served
+        run: |
+          set -o pipefail
+          python3 civicmesh/tools/check_models.py | tee models.txt
+      - name: Open an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "A hosted model in civicmesh/data/models.json is gone. Answers don't need it, but the optional AI summary does. See docs/MAINTENANCE.md, 'When a model is retired'."; echo; echo '```'; cat models.txt; echo '```'; echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > body.md
+          gh issue create --title "AI model retired $(date -u +%F)" --body-file body.md

@@ -192,7 +192,7 @@ def:pub ChatPane(
                     <div style={{"flex": "1", "minWidth": "0"}}>
                         <h2 style={{"fontSize": "14px", "fontWeight": "600", "margin": "0"}}>CivicMesh Navigator</h2>
                         <div className="cm-muted cm-chat-sub" style={{"fontSize": "11px", "marginTop": "2px"}}>
-                            Deterministic eligibility engine · 2026 federal rules · 51 machine-drafted languages, 111 selectable · 1 LLM call per turn, off the critical path
+                            Rules engine, not a chatbot · federal rules with their dates · no AI model needed for an answer
                         </div>
                     </div>
                     {is_loading and <div className="cm-badge badge-glow"><span className="cm-dot-live"/>Scoring programs…</div>}

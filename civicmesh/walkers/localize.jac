@@ -1,8 +1,9 @@
 """LocalizeWalker — translates the engine's answer, after it is on screen.
 
 Only for languages without a message catalog (engine/messages.jac): those
-with one get the whole answer composed natively and never call this. Riva
-Translate first, Gemma 4 for the long tail; numbers guarded. See
+with one get the whole answer composed natively and never call this. And only
+with a translation model the operator chose: CivicMesh ships none, because
+those it could test misread these languages. Numbers guarded. See
 llm/translate.jac.
 """
 
@@ -76,4 +77,4 @@ walker LocalizeWalker {
     }
 }
 
-sem LocalizeWalker is "Translates the engine's full English answer into the user's language (Riva Translate v2 for its 36 languages, Gemma 4 otherwise), guarded against changed numbers.";
+sem LocalizeWalker is "Translates the engine's full English answer into the user's language with the operator's own model, guarded against changed numbers.";

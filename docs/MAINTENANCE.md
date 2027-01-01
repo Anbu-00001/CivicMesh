@@ -15,7 +15,7 @@ prove nothing changed.
 | `data/` | JSON | The programs, their rules and links, and the message catalogs | No |
 | `tests/golden*.json` | JSON | Cases and multi-turn conversations: the behaviour spec | No. A rewrite in any language can be checked against them |
 | `walkers/` + `graph/` | 2,700 | Graph I/O: store the case, run the pipeline, snapshot, delete | Yes. This is Jac's object-spatial model (nodes, edges, walkers) on jac-scale's SQLite store. `jac eject` outputs Python, but it still imports the jaclang runtime |
-| `llm/` | 450 | Two model calls via byllm (routing fallback, narration) plus translation | Partly. byllm sits on litellm; the calls are small and replaceable with plain litellm |
+| `llm/` | 330 | Two model calls via byllm (an optional summary, and a routing call that is off by default) plus translation with an operator's own model | Partly. byllm sits on litellm; the calls are small and replaceable with plain litellm |
 | `components/`, `frontend.*` | 5,300 | The web client (jac-client, compiled to React) | Yes, but `jac eject` outputs a standard React + Vite project |
 
 So the decisions that matter, like who is eligible, which question comes next
@@ -87,7 +87,12 @@ Two jobs keep the catalog honest, and CI enforces the first:
 - **Contacts, weekly by machine and twice a year by hand.**
   `.github/workflows/freshness.yml` runs the check below with `--strict` every
   Monday and opens an issue when a page returns 404 or 410, or when a page that
-  answers no longer shows its number. A shielded page is not a failure. From
+  answers no longer shows its number. A shielded page is not a failure. (Until
+  2026-12-31 the step piped its output through `tee` without `pipefail`, so it
+  could never fail.) GitHub switches scheduled workflows off in a public
+  repository after
+  [60 days without activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule),
+  so after a quiet spell look at the Actions tab. From
   `civicmesh/`, run `python3 tools/check_contacts.py`. It fetches each program's page, records
   the HTTP status and whether the listed phone number is on it, and dates the
   record in `data/verification.json`. "Unconfirmed" means a person has to
@@ -126,6 +131,40 @@ Two jobs keep the catalog honest, and CI enforces the first:
   WIC; setup is in each file's docstring) and record the result under `rules`
   in `data/verification.json`. A disagreement is a lead: check the published
   source before changing either side.
+
+## When a model is retired
+
+Hosted models vanish with little warning. NVIDIA retired gpt-oss-20b on
+2026-11-18 and Gemma 4 on 2026-11-24, and its trial terms let it do that at any
+time. No answer depends on a model, so nobody is left without one: the optional
+summary under English answers just stops.
+
+**How you find out.** The `models` job in `freshness.yml` checks every Monday
+and opens an issue. The running app checks at boot and every six hours: the log
+says `civicmesh_models: reduced; gone: …`, `/healthz` shows
+`optional.ai_summary_models`, and the Telemetry tab names the models left. While
+one is left, nothing needs doing in a hurry.
+
+**What to do.**
+
+1. `python3 civicmesh/tools/check_models.py --call` says which are gone. `--call`
+   makes one tiny request each and needs `NVIDIA_NIM_API_KEY`: the public list
+   alone still named two models that refused our key.
+2. Pick a candidate from <https://build.nvidia.com/models> and run it on
+   made-up cases, from `civicmesh/`:
+   `CIVICMESH_LLM_MODELS=nvidia_nim/<owner>/<model> jac run tools/bench_models.jac`
+3. **Read every summary it prints.** The guards catch a wrong number, an added
+   program or a promise. They can't tell that a sentence is bad advice.
+4. Add a row to `data/models.json` with the date and the result, remove the dead
+   one, and run the tests. To change models on a running copy without a
+   release, set `CIVICMESH_LLM_MODELS` instead; it replaces the whole list.
+
+If none is worth using, leave the list with what works, or empty. The app then
+stops promising a summary and says nothing else.
+
+A public deployment needs a provider whose terms allow production use. NVIDIA's
+[trial terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)
+(1.2, 1.4) don't.
 
 ## For a new maintainer
 

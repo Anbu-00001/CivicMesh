@@ -156,5 +156,11 @@
   "ui.privacy_2": "Mesajul dvs. este citit pe acest server pentru a găsi programe. Nu este salvat: păstrăm doar ce a înțeles sistemul (tipul de ajutor, cât de urgent, mărimea gospodăriei, venitul).",
   "ui.privacy_3": "Cuvintele dvs. nu sunt trimise niciunui model de IA. Rezumatul și traducerea opționale sunt scrise din răspunsul sistemului (numele programelor, telefoane, pasul următor), nu din ce ați scris.",
   "ui.privacy_4": "La mesajele de criză (autovătămare, abuz) răspunde un cod fix.",
-  "ui.privacy_5": "Cazul dvs. este păstrat până îl ștergeți sau 30 de zile după ultimul mesaj. Fără reclame, fără urmărire, fără vânzare."
+  "ui.privacy_5": "Cazul dvs. este păstrat până îl ștergeți sau 30 de zile după ultimul mesaj. Fără reclame, fără urmărire, fără vânzare.",
+  "r.why": "**De ce acesta:** {reason}",
+  "why.situation": "Este făcut pentru situații ca a dumneavoastră.",
+  "why.income": "Venitul dumneavoastră pare destul de mic.",
+  "why.age": "Vârsta dumneavoastră se potrivește.",
+  "why.children": "Este pentru familii cu copii.",
+  "why.no_limit": "Nu are limită de venit."
 }

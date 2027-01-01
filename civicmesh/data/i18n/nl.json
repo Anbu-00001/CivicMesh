@@ -156,5 +156,11 @@
   "ui.privacy_2": "Uw bericht wordt op deze server gelezen om programma's te vinden. Het wordt niet bewaard: we bewaren alleen wat het systeem begreep (het soort hulp, hoe dringend, de grootte van het huishouden, het inkomen).",
   "ui.privacy_3": "Uw woorden worden naar geen enkel AI-model gestuurd. De optionele samenvatting en vertaling worden geschreven uit het antwoord van het systeem (programmanamen, telefoonnummers, de volgende stap), niet uit wat u typte.",
   "ui.privacy_4": "Op crisisberichten (zelfbeschadiging, mishandeling) antwoordt vaste code.",
-  "ui.privacy_5": "Uw dossier wordt bewaard tot u het verwijdert, of 30 dagen na uw laatste bericht. Geen reclame, geen tracking, geen verkoop."
+  "ui.privacy_5": "Uw dossier wordt bewaard tot u het verwijdert, of 30 dagen na uw laatste bericht. Geen reclame, geen tracking, geen verkoop.",
+  "r.why": "**Waarom dit programma:** {reason}",
+  "why.situation": "Het is bedoeld voor situaties zoals die van u.",
+  "why.income": "Uw inkomen lijkt laag genoeg.",
+  "why.age": "Uw leeftijd past.",
+  "why.children": "Het is voor gezinnen met kinderen.",
+  "why.no_limit": "Er is geen inkomensgrens."
 }

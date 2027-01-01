@@ -156,5 +156,11 @@
   "ui.privacy_2": "Mesajınız program bulmak için bu sunucuda okunur. Kaydedilmez: yalnızca sistemin anladığını saklarız (yardım türü, aciliyet, hane büyüklüğü, gelir).",
   "ui.privacy_3": "Sözleriniz hiçbir yapay zekâ modeline gönderilmez. İsteğe bağlı özet ve çeviri, yazdıklarınızdan değil sistemin cevabından (program adları, telefon numaraları, sonraki adım) yazılır.",
   "ui.privacy_4": "Kriz mesajlarına (kendine zarar, istismar) sabit kod cevap verir.",
-  "ui.privacy_5": "Davanız siz silene kadar veya son mesajınızdan 30 gün sonrasına kadar saklanır. Reklam yok, takip yok, satış yok."
+  "ui.privacy_5": "Davanız siz silene kadar veya son mesajınızdan 30 gün sonrasına kadar saklanır. Reklam yok, takip yok, satış yok.",
+  "r.why": "**Neden bu:** {reason}",
+  "why.situation": "Sizinki gibi durumlar için hazırlanmıştır.",
+  "why.income": "Geliriniz yeterince düşük görünüyor.",
+  "why.age": "Yaşınız uygun.",
+  "why.children": "Çocuklu aileler içindir.",
+  "why.no_limit": "Gelir sınırı yoktur."
 }

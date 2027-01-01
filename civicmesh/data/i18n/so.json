@@ -156,5 +156,11 @@
   "ui.privacy_2": "Fariintaada waxaa lagu akhriyaa server-kan si loo helo barnaamijyo. Lama kaydiyo: waxaan kaydinnaa oo keliya waxa nidaamku fahmay (nooca caawimada, inta ay degdeg tahay, tirada qoyska, dakhliga).",
   "ui.privacy_3": "Ereyadaada looma diro wax AI model ah. Soo koobidda iyo turjumaadda ikhtiyaariga ah waxaa laga qoraa jawaabta nidaamka (magacyada barnaamijyada, lambarrada taleefanka, tallaabada xigta), ee lagama qoro waxaad qortay.",
   "ui.privacy_4": "Fariimaha xiisadda (is-dhaawac, xadgudub) waxaa ka jawaaba code go'an.",
-  "ui.privacy_5": "Kiiskaaga waa la hayaa ilaa aad tirtirto, ama 30 maalmood ka dib fariintaada ugu dambeysa. Xayeysiis ma jiro, raadraac ma jiro, iib ma jiro."
+  "ui.privacy_5": "Kiiskaaga waa la hayaa ilaa aad tirtirto, ama 30 maalmood ka dib fariintaada ugu dambeysa. Xayeysiis ma jiro, raadraac ma jiro, iib ma jiro.",
+  "r.why": "**Maxaa loo doortay kan:** {reason}",
+  "why.situation": "Waxaa loogu talagalay xaaladaha kaaga oo kale.",
+  "why.income": "Dakhligaagu wuxuu u muuqdaa mid hooseeya oo ku filan.",
+  "why.age": "Da'daadu way ku habboon tahay.",
+  "why.children": "Waxaa loogu talagalay qoysaska carruurta leh.",
+  "why.no_limit": "Ma laha xad dakhli."
 }

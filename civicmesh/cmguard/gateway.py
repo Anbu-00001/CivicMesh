@@ -38,7 +38,7 @@ from pathlib import Path
 
 import httpx
 
-from cmguard import telemetry
+from cmguard import models, telemetry
 from cmguard.clientip import client_ip
 from cmguard.config import GatewayConfig
 from cmguard.limits import InflightCounter, TokenBuckets
@@ -399,7 +399,7 @@ class Gateway:
                 print("civicmesh_retention_failed: " + type(ex).__name__, file=sys.stderr, flush=True)
 
     def _health_checks(self) -> dict:
-        """Slow enough (a file written, 51 catalogs read) to run off the event loop."""
+        """Slow enough (a file written, every catalog read) to run off the event loop."""
         checks = {"data": "ok", "disk": "ok", "database": "ok"}
         if data_problems():
             checks["data"] = "failed"
@@ -436,7 +436,9 @@ class Gateway:
         checks["engine"] = "ok" if await self._probe() else "failed"
         bad = sorted(k for k, v in checks.items() if v != "ok")
         status = 503 if bad else 200
-        payload = json.dumps({"status": "degraded" if bad else "ok", "checks": checks}).encode()
+        # Said, never counted: no answer needs a model, but two were retired in
+        # 2026-11 and for a month nothing showed it (cmguard/models.py).
+        payload = json.dumps({"status": "degraded" if bad else "ok", "checks": checks, "optional": {"ai_summary_models": models.shared_word()}}).encode()
         if bad and not self._health_bad:
             print("civicmesh_health_degraded: " + ",".join(bad), file=sys.stderr, flush=True)
         if self._health_bad and not bad:

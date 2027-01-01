@@ -32,9 +32,7 @@ services:
 
     envVars:
       - key: NVIDIA_NIM_API_KEY
-        sync: false          # set in the Render dashboard — NEVER commit
-      - key: FEATHERLESS_API_KEY
-        sync: false          # optional fallback; set if you have one
+        sync: false          # optional: the AI summary. Set in the dashboard, NEVER commit
       - key: CIVICMESH_LOG_LEVEL
         value: info
       # PYTHONUNBUFFERED keeps `flyctl logs`-style streaming sane.

@@ -1,6 +1,6 @@
 # Privacy notice
 
-**Last updated: 31 December 2026** (corrected: a crisis line you were shown is not saved with your plan, and hasn't been since 20 November 2026)
+**Last updated: 31 December 2026** (the app's answer is no longer sent anywhere to be translated, and a summary is only written under English answers; also corrected: a crisis line you were shown is not saved with your plan, and hasn't been since 20 November 2026)
 
 CivicMesh helps people find housing, food, healthcare and legal-aid programs.
 Many of the people who use it are in a hard spot. Some are immigrants, some are
@@ -19,8 +19,8 @@ a law firm or a benefits office, and using it does not apply you for anything.
 - **Your words are not saved.** Our server reads your message to find programs,
   then keeps only what it understood: the kind of help, how urgent it is, your
   household size and income. It never keeps what you typed.
-- **Your words are not sent to any AI model.** The optional short summary and
-  the translations are written from the app's own answer (program names, phone
+- **Your words are not sent to any AI model.** The optional short summary under
+  an English answer is written from the app's own answer (program names, phone
   numbers, the next step), not from your message.
 - **Crisis messages get a fixed answer.** If you write about hurting yourself or
   about abuse, fixed code answers with the right hotline.
@@ -69,17 +69,21 @@ free tier, a rebuild of the Space does start with empty storage.
 
 ## What leaves our server
 
-Deciding which programs fit you never uses an outside service. Two optional
-features use hosted AI models from **NVIDIA** (the NVIDIA API Catalog):
+Deciding which programs fit you never uses an outside service, and neither does
+writing the answer, in any language. One optional feature uses a hosted AI model
+from **NVIDIA** (the NVIDIA API Catalog) or **Groq**, and only when the person
+running the app has added a key for it:
 
-1. **A short summary in your language** under the answer. The model receives the
-   kind of need ("food, immediate") and the app's answer: program names, how
-   likely each one is, their phone numbers, the first step and the follow-up
-   question. It does **not** receive your message, your income, household size,
-   location or immigration status. No summary is written for a crisis message.
-2. **Translation**, only for languages we don't have pre-written translations
-   for. The model receives the app's answer text and button labels, not your
-   message.
+- **A short summary under an English answer.** The model receives the kind of
+  need ("food, immediate") and the app's answer: program names, how likely each
+  one is, their phone numbers, the first step and the follow-up question. It
+  does **not** receive your message, your income, household size, location or
+  immigration status. No summary is written for a crisis message, for an answer
+  in another language, or when no program was found.
+
+Nothing is sent to be translated. The code can still translate the app's answer
+for languages we have no pre-written text for, but only with a model that the
+person running it names (`CIVICMESH_POLYGLOT_MODELS`), and it comes with none.
 
 Your message itself is never sent. The code has an off-by-default switch
 (`CIVICMESH_MODEL_READS_MESSAGES=1`) that lets someone running their own copy
@@ -108,7 +112,7 @@ address. Its privacy policy applies to that.
 
 ## What we can't promise
 
-- The app's answer, which is what gets summarized or translated, says what kind
+- The app's answer, which is what gets summarized, says what kind
   of help was found, for example programs for survivors of violence. It carries
   no name, words or contact details, but it isn't nothing.
 - The identifier scrubber, used only when the operator switch above is on,
@@ -122,7 +126,7 @@ address. Its privacy policy applies to that.
 - This is a demo on free hosting, without the security review or legal
   agreements (such as a HIPAA business associate agreement) that a real benefits
   office would have. Don't use it for anything you'd need to prove later.
-- Answers in 50 languages, Spanish included, were translated by machine and
+- Answers in every language but English, Spanish included, were translated by machine and
   haven't been checked by native speakers yet. The app says so under each
   answer and can show you the English original.
 
@@ -155,7 +159,7 @@ repository.
 | Statement | Test |
 |---|---|
 | Words not stored; the stored need is the engine's reading | `tests/test_privacy_graph.jac`, E2E P1 and P3 |
-| Words not sent to a model; unroutable messages ask instead | E2E P11 (`llm.sync_used` false); the summary functions in `llm/stubs.jac` take the language, the app's answer and the button labels, and have no parameter for the message |
+| Words not sent to a model; unroutable messages ask instead | E2E P11 (`llm.sync_used` false); the summary function in `llm/stubs.jac` takes the language and the app's answer, and has no parameter for the message |
 | A crisis line is never saved with the plan, the matches or the quality score | `tests/test_privacy_graph.jac` |
 | Crisis messages: no routing call, no narration | E2E P4–P5, `tests/test_privacy_graph.jac` |
 | Quick exit leaves, Back doesn't return, a private exit leaves a fresh identity and erases the case; inside the huggingface.co frame it blanks the chat | `tests/browser_e2e.py` in CI (headless Chrome, including Hugging Face's iframe sandbox); `frontend.impl.jac` `quickExit` |

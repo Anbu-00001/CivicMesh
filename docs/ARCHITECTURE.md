@@ -12,7 +12,7 @@ civicmesh/
 │   ├── i18n.jac                 language ID, 75 routing lexicons, 111-language registry, interpreter card, negation
 │   ├── parse.jac                profile extraction with evidence spans
 │   ├── facts_i18n.jac           income · household · age · status · place beyond English and Spanish
-│   ├── messages.jac             message catalog: compose answers, questions, chips in 51 languages
+│   ├── messages.jac             message catalog: compose answers, questions, chips in 69 languages
 │   ├── policy.jac               effective-dated rules, SNAP estimate
 │   ├── score.jac · plan.jac     tiers, Beta odds, counterfactuals, value-selected plan
 │   ├── paths.jac                Dijkstra + Yen k-shortest routes
@@ -23,12 +23,13 @@ civicmesh/
 │                                forget (Delete my data) · log_privacy (no user text in logs)
 ├── llm/
 │   ├── stubs.jac                byllm typed stubs + model pools (no SDK retries)
-│   └── translate.jac            runtime translation for languages without a catalog + numbers guard
+│   └── translate.jac            translation with an operator's own model (none by default) + numbers guard
 ├── graph/                       nodes.jac · edges.jac (typed, with sem strings)
-├── cmguard/                     abuse protection (plain Python): gateway · limits · tokens · model budget · client address · redaction · serve
+├── cmguard/                     abuse protection (plain Python): gateway · limits · tokens · model budget · model list (skips retired ones) · client address · redaction · serve
 ├── components/                  ChatPane · GraphViz · ActionPlan · ImpactReport · TelemetryPanel · LandingPage
-├── data/                        resources.json (76 programs) · verification.json (what was checked, when) · transitions.json (leads_to edges)
-│   └── i18n/                    <code>.json message catalogs (English source + 50 languages)
+├── data/                        resources.json (76 programs) · verification.json (what was checked, when) · transitions.json (leads_to edges) ·
+│   │                            models.json (tested models for the optional summary)
+│   └── i18n/                    <code>.json message catalogs (English source + 68 languages)
 ├── tools/review_sheet.py        side-by-side translation review sheets (stdlib Python)
 ├── tools/eject_engine.sh        engine → plain Python with jac2py, then run its eval without Jac
 ├── tools/build_hud_limits.py    HUD FY2026 Section 8 limits → data/hud_income_limits.json (106 cities)

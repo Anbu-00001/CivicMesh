@@ -250,8 +250,9 @@ def usd(v: float) -> str {
 # ---------- per-criterion evaluators ----------
 
 """One criterion record."""
-def _crit(key: str, label: str, status: str, score: float, weight: float, hard: bool, detail: str) -> dict {
-    return {"key": key, "label": label, "status": status, "score": round(score, 3), "weight": weight, "hard": hard, "detail": detail};
+def _crit(key: str, label: str, status: str, score: float, weight: float, hard: bool, detail: str, why: str = "") -> dict {
+    # `why`: the catalog sentence for a rule this person meets (compose.jac why_line).
+    return {"key": key, "label": label, "status": status, "score": round(score, 3), "weight": weight, "hard": hard, "detail": detail, "why": why};
 }
 
 """Localised counterfactual sentence."""
@@ -327,7 +328,7 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
             # Weight 0: the card says so, and the tier stays where the rest puts it.
             crits.append(_crit("income", "Income", "unknown", 1.0, 0.0, False, "The office checks income against this program's own limit" + (" — " + note if note else "")));
         } else {
-            crits.append(_crit("income", "Income", "met", 1.0, W_INCOME, False, "No income limit" + (" — " + note if note else "")));
+            crits.append(_crit("income", "Income", "met", 1.0, W_INCOME, False, "No income limit" + (" — " + note if note else ""), "why.no_limit"));
         }
     } else {
         limit = int(lim["limit"]);
@@ -346,7 +347,7 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
             cr = _crit("income", "Income", "unknown", UNKNOWN_INCOME, W_INCOME, False, "Limit: " + basis + " — income not mentioned yet");
             asks.append("income");
         } elif income <= limit {
-            cr = _crit("income", "Income", "met", sigmoid(INCOME_K * (limit - income) / float(limit)), W_INCOME, False, usd(income) + "/yr is under " + basis);
+            cr = _crit("income", "Income", "met", sigmoid(INCOME_K * (limit - income) / float(limit)), W_INCOME, False, usd(income) + "/yr is under " + basis, "why.income");
         } elif rule_id == "snap-rule" and ("senior" in flags or "disabled" in flags) {
             # A household with someone 60+ or disabled skips the gross test
             # (7 CFR 273.9(a)); the net test after rent and medical costs
@@ -354,7 +355,7 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
             # Social Security was told she was "$2,052 over").
             est = snap_estimate(profile);
             if est {
-                cr = _crit("income", "Income", "met", 0.8, W_INCOME, False, "Someone 60+ or disabled: no gross-income test, and the net test is met (" + str(est["label"]) + ")");
+                cr = _crit("income", "Income", "met", 0.8, W_INCOME, False, "Someone 60+ or disabled: no gross-income test, and the net test is met (" + str(est["label"]) + ")", "why.income");
             } else {
                 cr = _crit("income", "Income", "unknown", 0.45, W_INCOME, False, "Someone 60+ or disabled: no gross-income test; the net test after rent and medical costs decides");
             }
@@ -445,7 +446,7 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
         # Children's program: the age limit applies to the kids, not the parent.
         band = "ages " + str(amin) + "–" + str(amax);
         if "children" in flags or int(profile.get("household_size", 0)) >= 2 and re.search(TARGETS["children"][0], low_msg) {
-            crits.append(_crit("age", "Children", "met", 1.0, 0.0, True, "For your children (" + band + ")"));
+            crits.append(_crit("age", "Children", "met", 1.0, 0.0, True, "For your children (" + band + ")", "why.children"));
         } elif int(profile.get("age", 0)) > 0 and int(profile.get("age", 0)) <= amax {
             crits.append(_crit("age", "Age", "met", 1.0, 0.0, True, str(profile.get("age", 0)) + " fits " + band));
         } else {
@@ -457,13 +458,14 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
         band = ("ages " + str(amin) + "–" + str(amax)) if amax > 0 else ("age " + str(amin) + "+");
         if age > 0 {
             if age >= amin and (amax == 0 or age <= amax) {
-                crits.append(_crit("age", "Age", "met", 1.0, 0.0, True, str(age) + " fits " + band));
+                # "You're an adult" is no reason to pick a program.
+                crits.append(_crit("age", "Age", "met", 1.0, 0.0, True, str(age) + " fits " + band, "why.age" if (amin > 21 or amax > 0) else ""));
             } else {
                 crits.append(_crit("age", "Age", "unmet", 0.0, 0.0, True, "Open to " + band));
                 cfs.append({"key": "age", "effort": 5.0, "text": cf_text("age", lang, band)});
             }
         } elif amin >= 60 and "senior" in flags {
-            crits.append(_crit("age", "Age", "met", 0.9, 0.0, True, "Senior (" + band + ")"));
+            crits.append(_crit("age", "Age", "met", 0.9, 0.0, True, "Senior (" + band + ")", "why.age"));
         } elif amin >= 60 {
             # A seniors-only program is a targeting question, not a likely fit.
             crits.append(_crit("age", "Age", "unknown", 0.45, 0.0, True, "For people " + band));
@@ -518,7 +520,7 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
         es = lang == "es";
         if not miss {
             phrase = ", ".join([TARGETS[t][2] for t in hit]);
-            crits.append(_crit("situation", "Situation", "met", 1.0, W_SITUATION, False, "Built for " + phrase));
+            crits.append(_crit("situation", "Situation", "met", 1.0, W_SITUATION, False, "Built for " + phrase, "why.situation"));
             # A program designed for exactly this situation beats a general one.
             specificity = 1.3;
         } else {

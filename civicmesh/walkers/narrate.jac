@@ -1,13 +1,14 @@
-"""NarrateWalker — the turn's one LLM call, deliberately off the critical path.
+"""NarrateWalker — an optional AI summary, deliberately off the critical path.
 
 The client renders IntakeWalker's deterministic answer immediately, then calls
-this walker in the background. It asks the model for a warm, localized
-two-to-three sentence summary of facts the engine already computed, and
-translates the follow-up chips. If the model is slow or down, the user never
-notices: the deterministic answer is already on screen.
+this walker in the background when a tested model is there. It asks for two or
+three plain sentences that repeat facts the engine already computed. If the
+model is slow, wrong, retired or not configured, the person loses nothing: the
+answer on screen already says what the first program is and why.
 
-Guardrail: the narration must not introduce phone numbers the engine didn't
-produce. Any digit run of 3+ that isn't in the fact sheet voids the output.
+Guardrails: a summary is dropped when it adds a number, a link, a program or a
+promise the engine didn't give, and when it doesn't name the engine's first
+program (engine/narration_guard.jac).
 
 Privacy (engine/privacy.jac): the model never receives the user's words —
 only the engine's answer (programs, tiers, phone numbers, the next step and
@@ -17,12 +18,13 @@ domestic violence) can be recognised server-side; then no call is made.
 
 import re;
 import time;
-import from llm.stubs { narrate_turn, narrate_turn_polyglot, pool_model_names, polyglot_model_names }
+import from llm.stubs { narrate_turn }
+import from cmguard.models { usable as usable_models }
 import from cmguard.tokens { verify as verify_token, content_hash }
 import from cmguard.limits { TokenBuckets }
 import from cmguard { telemetry }
 import from cmguard.budget { fallback_chain }
-import from engine.narration_guard { invents_claims, MAX_SUMMARY_CHARS }
+import from engine.narration_guard { invents_claims, names_first_step, MAX_SUMMARY_CHARS }
 import from engine.i18n { ascii_digits, language_info }
 import from engine.stats { record_narration }
 import from engine.privacy { is_private_turn }
@@ -83,11 +85,6 @@ def invents_numbers(text: str, facts: str, user_message: str = "") -> bool {
     return False;
 }
 
-# Languages the default pool's lead model narrates well. gpt-oss-20b was
-# trained on mostly English text, so everything else goes to the polyglot
-# pool (Gemma 4, pre-trained on 140+ languages) first.
-glob STRONG_NARRATION: list = ["en"];
-
 # The narrator only runs on a token IntakeWalker issued for exactly these facts,
 # for this visitor, within the last 15 minutes, once (cmguard/tokens.py): it
 # can't be used as a free relay to the model quota. Every model call it makes
@@ -117,11 +114,12 @@ walker NarrateWalker {
 
     can narrate with `Root entry {
         t0 = time.perf_counter();
-        models = pool_model_names();
-        out: dict = {"ok": False, "message": "", "chips": list(self.chips), "models": models};
         code = str(self.language or "en");
-        polyglot = code not in STRONG_NARRATION;
-        if polyglot { models = polyglot_model_names(); out["models"] = models; }
+        # "auto": no language recognised, so the engine answered in English.
+        write_in = "en" if code == "auto" else code;
+        models = usable_models("summary", write_in);
+        # The chips go back as they came: the message catalogs translate them.
+        out: dict = {"ok": False, "message": "", "chips": list(self.chips), "models": models};
         # Decided here, not by the client: re-read the message's crisis flags.
         if is_private_turn(list(parse_intake(str(self.user_message)[:600])["flags"])) {
             out["private"] = True;
@@ -141,6 +139,13 @@ walker NarrateWalker {
             report out;
             return;
         }
+        if not models {
+            out["error"] = "no summary model available";
+            out["latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 1);
+            self.summary = out;
+            report out;
+            return;
+        }
         (visitor_ok, _wait) = NARRATE_PER_VISITOR.take(jid(root));
         if not visitor_ok or not narrate_allowed("__server__") {
             telemetry.count("rejected:narrate_rate");
@@ -150,27 +155,15 @@ walker NarrateWalker {
             report out;
             return;
         }
-        info = language_info(code);
-        lang_arg = code if code == "auto" else (str(info["name"]) + " (" + code + ")");
         try {
-            fn = narrate_turn_polyglot if polyglot else narrate_turn;
             with fallback_chain(models) as _chain {
-                n = fn(
-                    language=lang_arg,
-                    facts=str(self.facts)[:2000],
-                    chips=[str(c) for c in self.chips]
-                );
+                msg = str(narrate_turn(language=str(language_info(write_in)["name"]) + " (" + write_in + ")", facts=str(self.facts)[:2000]) or "").strip();
             }
-            msg = str(n.message).strip();
-            chips = [str(c) for c in list(n.chips)];
-            if msg and len(msg) <= MAX_SUMMARY_CHARS and not invents_numbers(msg, str(self.facts), "") and not invents_claims(msg, str(self.facts)) {
+            if msg and len(msg) <= MAX_SUMMARY_CHARS and names_first_step(msg, str(self.facts)) and not invents_numbers(msg, str(self.facts), "") and not invents_claims(msg, str(self.facts)) {
                 out["ok"] = True;
                 out["message"] = msg;
             } else {
-                out["error"] = "guardrail: narration introduced facts or promises not in the engine output" if msg else "empty narration";
-            }
-            if len(chips) == len(self.chips) {
-                out["chips"] = chips;
+                out["error"] = "guardrail: the summary left out the first program, or added facts or promises not in the engine output" if msg else "empty narration";
             }
         } except Exception as ex {
             # Provider errors named the SDK and the model pool (outside judge,
@@ -186,4 +179,4 @@ walker NarrateWalker {
     }
 }
 
-sem NarrateWalker is "Background LLM narration: localizes and warms up the deterministic answer; guarded against invented numbers.";
+sem NarrateWalker is "Optional background summary of the deterministic answer, dropped unless it names the engine's first program and adds nothing.";

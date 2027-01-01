@@ -56,6 +56,13 @@ def claim(path, pattern, actual, near=0.0, floor=0):
             fails.append(f"{path}: says {raw} where the code has {actual:,} ({pattern})")
 
 
+# The page asks the server how many languages have a catalog; a number typed
+# into it said 51 long after it was wrong.
+for f in glob.glob(os.path.join(APP, "components", "*.jac")):
+    for hit in re.findall(r"\b\d+ (?:machine-drafted |more )?languages\b", open(f, encoding="utf-8").read()):
+        if not hit.startswith("75 "):  # the ones with a lexicon
+            fails.append(f"{os.path.basename(f)}: \"{hit}\" will drift; use what PlatformWalker sends")
+
 README = doc("README.md")
 MENU = 111
 for n in set(re.findall(r"\b(\d+) menu languages without a catalog\b", README)):

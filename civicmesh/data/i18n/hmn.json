@@ -156,5 +156,11 @@
   "ui.privacy_2": "Koj cov lus raug nyeem saum lub server no kom nrhiav tau cov kev pab. Nws tsis raug khaws cia: peb tsuas khaws yam uas lub system to taub xwb (hom kev pab, ceev npaum li cas, tsev neeg muaj pes tsawg leej, nyiaj tau los).",
   "ui.privacy_3": "Koj cov lus tsis raug xa mus rau ib tug AI model. Cov ntsiab lus luv thiab kev txhais lus uas xaiv tau yog sau los ntawm lub system cov lus teb (npe kev pab, xov tooj, kauj ruam tom ntej), tsis yog los ntawm yam koj ntaus.",
   "ui.privacy_4": "Cov lus muaj kev kub ntxhov (ua mob rau tus kheej, kev tsim txom) yog teb los ntawm code ruaj khov.",
-  "ui.privacy_5": "Koj rooj plaub raug khaws cia mus txog thaum koj rho tawm, lossis 30 hnub tom qab koj cov lus kawg. Tsis muaj tshaj tawm, tsis muaj taug qab, tsis muag."
+  "ui.privacy_5": "Koj rooj plaub raug khaws cia mus txog thaum koj rho tawm, lossis 30 hnub tom qab koj cov lus kawg. Tsis muaj tshaj tawm, tsis muaj taug qab, tsis muag.",
+  "r.why": "**Vim li cas thiaj yog qhov no:** {reason}",
+  "why.situation": "Nws tsim los rau cov xwm txheej zoo li koj li.",
+  "why.income": "Koj cov nyiaj khwv tau zoo li qis txaus.",
+  "why.age": "Koj lub hnub nyoog haum.",
+  "why.children": "Nws yog rau cov tsev neeg uas muaj me nyuam.",
+  "why.no_limit": "Nws tsis muaj kev txwv nyiaj khwv tau."
 }

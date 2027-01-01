@@ -535,6 +535,7 @@ def main(app: str) -> int:
         check("9d and no error message", not tab.js("!!document.querySelector('.cm-retry')"))
         tab.close()
         check_page_language(app)
+        check_no_model(app)
     finally:
         # A Chrome stuck on a system prompt can ignore SIGTERM and outlive the test.
         proc.terminate()
@@ -568,7 +569,7 @@ def check_page_language(app):
     # Blind audit C10, C9: Quick exit, the tabs and the privacy panel follow the picked language.
     check("10d2 Quick exit and the Action Plan tab change", tab.until("[...document.querySelectorAll('.cm-quick-exit')].every(b=>b.innerText.trim()!=='Quick exit') && !/Action Plan/.test(document.querySelector('.cm-tab-plan').innerText)"),
           tab.js("[document.querySelector('.cm-quick-exit').innerText, document.querySelector('.cm-tab-plan').innerText]"))
-    check("10d3 the privacy panel's text changes", tab.until("document.querySelectorAll('.cm-privacy li').length===5 && ![...document.querySelectorAll('.cm-privacy li')].some(l=>/anonymous|not saved|fixed code|30 days/.test(l.textContent))"))
+    check("10d3 the privacy panel's text changes", tab.until("document.querySelectorAll('.cm-privacy li').length===5 && ![...document.querySelectorAll('.cm-privacy li')].some(l=>/anonymous|not saved|fixed answer|30 days/.test(l.textContent))"))
     check("10e the safety lines keep their numbers", "988" in str(tab.js("document.body.innerText")))
     check("10f nothing is wider than the phone", tab.js("document.documentElement.scrollWidth<=window.innerWidth+1"), tab.js("[document.documentElement.scrollWidth,window.innerWidth]"))
     rows = tab.js("document.querySelectorAll('.cm-thread .cm-row').length")
@@ -598,6 +599,36 @@ def check_page_language(app):
           tab.js("document.querySelector('.lp-safety').innerText"))
     check("10l and the welcome in Spanish", open_chat(tab, "") and tab.until("!/Hi, I'm CivicMesh/.test(document.querySelector('.cm-thread').innerText) && document.querySelector('.cm-tab-chat').innerText.trim().length>0"),
           tab.js("document.querySelector('.cm-thread').innerText.slice(0,80)"))
+    tab.close()
+
+
+def check_no_model(app):
+    """Section 11: no AI model (no key here; the same as every one retired). The answer is whole, and nothing waits."""
+    tab = new_tab()
+    tab.call("Page.enable")
+    tab.call("Page.navigate", url=app)
+    tab.until("!!document.querySelector('.lp-safety')")
+    check("11a the chat opens", open_chat(tab, ""))
+    tab.js("""window.cm_asked=[];const f=window.fetch;
+        window.fetch=(u,o)=>{if(/Narrate|Localize/.test(String(u)))window.cm_asked.push(String(u));return f(u,o)}""")
+    answered = "document.querySelectorAll('.cm-thread .cm-row').length>=%d && !document.querySelector('.cm-typing')"
+    rows = tab.js("document.querySelectorAll('.cm-thread .cm-row').length")
+    send(tab, "I need food for my kids in Houston, I make 1500 a month")
+    tab.until(answered % (rows + 2))
+    time.sleep(1.0)
+    check("11b an English answer has its programs, and says why the first one fits", tab.js("document.querySelectorAll('.cm-card').length>0 && /Why this one/.test([...document.querySelectorAll('.cm-result')].pop().innerText)"),
+          str(tab.js("[...document.querySelectorAll('.cm-result')].pop().innerText"))[:200])
+    check("11c no summary is promised, awaited or excused", tab.js("document.querySelectorAll('.cm-narration').length") == 0)
+    # Written in Oromo, not picked in the menu: a visitor whose sign-up was
+    # refused has only the catalog languages there, and must be told too.
+    rows = tab.js("document.querySelectorAll('.cm-thread .cm-row').length")
+    send(tab, "Nyaata barbaada, maaloo na gargaari")
+    tab.until(answered % (rows + 2))
+    line = str(tab.js("[...document.querySelectorAll('.cm-no-language')].pop()?.innerText || ''"))
+    check("11d Oromo has no catalog: the page says so in a sentence", "Oromo" in line and "English" in line, line)
+    check("11e and the interpreter card is open", tab.js("(()=>{const c=[...document.querySelectorAll('.cm-interp')].pop();return !!c&&c.open&&/Oromo/.test(c.innerText)})()"))
+    check("11f nothing was asked of a model", tab.js("window.cm_asked.length") == 0, tab.js("window.cm_asked"))
+    tab.js("try{localStorage.removeItem('cm_lang')}catch(e){}")
     tab.close()
 
 

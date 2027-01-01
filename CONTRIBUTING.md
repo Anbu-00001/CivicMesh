@@ -3,7 +3,7 @@
 Thank you. The most useful contributions, in order:
 
 1. **Native-speaker review of a language.** See
-   [docs/TRANSLATION_REVIEW.md](./docs/TRANSLATION_REVIEW.md). 0 of 50 catalogs are
+   [docs/TRANSLATION_REVIEW.md](./docs/TRANSLATION_REVIEW.md). 0 of 68 catalogs are
    reviewed yet, and the safety-critical rows of one language are a small, concrete
    start.
 2. **Real wording we get wrong.** If CivicMesh misreads how someone actually

@@ -16,6 +16,7 @@ import from engine.stats { stats_snapshot }
 import from engine.i18n { routed_languages, language_catalog }
 import from engine.messages { message_languages }
 import from engine.policy { policy_sources, POLICY_VERSION }
+import from cmguard.models { ready as model_ready, status as model_status }
 
 glob PREVIEW_PROMPT: str = "I'm a single mom with 2 kids in Houston. I earn $1,800 a month and we need food.";
 glob CATALOG: list = [];
@@ -66,10 +67,13 @@ walker PlatformWalker {
             "languages_routed": len(routed_languages()),
             "languages_native": len(message_languages()),
             "languages": language_catalog(),
-            # Languages without a catalog are translated by NVIDIA NIM models
-            # (llm/translate.jac); with no key their answers stay English, and
-            # the language menu says so up front (blind audit C5).
-            "translator": bool(str(os.environ.get("NVIDIA_NIM_API_KEY", "")).strip()),
+            # Languages without a catalog are answered in English unless the
+            # operator named a translation model (llm/translate.jac). The
+            # language menu says so up front (blind audit C5).
+            "translator": model_ready("translate"),
+            # Which optional models are left, in one word and their names. No
+            # answer depends on them (cmguard/models.py).
+            "models": model_status(),
             "policy_version": POLICY_VERSION,
             "policy_sources": policy_sources()
         };

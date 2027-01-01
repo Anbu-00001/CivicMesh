@@ -156,5 +156,11 @@
   "ui.privacy_2": "Twoja wiadomość jest czytana na tym serwerze, aby znaleźć programy. Nie jest zapisywana: przechowujemy tylko to, co zrozumiał system (rodzaj pomocy, pilność, wielkość gospodarstwa domowego, dochód).",
   "ui.privacy_3": "Twoje słowa nie są wysyłane do żadnego modelu AI. Opcjonalne podsumowanie i tłumaczenie powstają z odpowiedzi systemu (nazwy programów, numery telefonów, następny krok), a nie z tego, co napisałeś.",
   "ui.privacy_4": "Na wiadomości kryzysowe (samookaleczenie, przemoc) odpowiada stały kod.",
-  "ui.privacy_5": "Twoja sprawa jest przechowywana, dopóki jej nie usuniesz, lub 30 dni po Twojej ostatniej wiadomości. Bez reklam, bez śledzenia, bez sprzedaży."
+  "ui.privacy_5": "Twoja sprawa jest przechowywana, dopóki jej nie usuniesz, lub 30 dni po Twojej ostatniej wiadomości. Bez reklam, bez śledzenia, bez sprzedaży.",
+  "r.why": "**Dlaczego ten program:** {reason}",
+  "why.situation": "Jest przeznaczony dla osób w takiej sytuacji jak Pana/Pani.",
+  "why.income": "Pana/Pani dochód wydaje się wystarczająco niski.",
+  "why.age": "Pana/Pani wiek się zgadza.",
+  "why.children": "Jest dla rodzin z dziećmi.",
+  "why.no_limit": "Nie ma limitu dochodu."
 }

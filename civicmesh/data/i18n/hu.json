@@ -156,5 +156,11 @@
   "ui.privacy_2": "Üzenetét ezen a szerveren olvassuk el, hogy programokat találjunk. Nem mentjük: csak azt őrizzük meg, amit a rendszer megértett (a segítség fajtája, sürgőssége, a háztartás mérete, a jövedelem).",
   "ui.privacy_3": "Szavait nem küldjük el semmilyen MI-modellnek. A választható összefoglaló és fordítás a rendszer válaszából készül (programnevek, telefonszámok, a következő lépés), nem abból, amit Ön írt.",
   "ui.privacy_4": "A krízisüzenetekre (önsértés, bántalmazás) rögzített kód válaszol.",
-  "ui.privacy_5": "Az ügyét addig őrizzük, amíg nem törli, vagy 30 napig az utolsó üzenete után. Nincs reklám, nincs követés, nincs eladás."
+  "ui.privacy_5": "Az ügyét addig őrizzük, amíg nem törli, vagy 30 napig az utolsó üzenete után. Nincs reklám, nincs követés, nincs eladás.",
+  "r.why": "**Miért ez:** {reason}",
+  "why.situation": "Olyan helyzetekre való, mint az Öné.",
+  "why.income": "Az Ön jövedelme elég alacsonynak tűnik.",
+  "why.age": "Az Ön életkora megfelel.",
+  "why.children": "Gyermekes családoknak szól.",
+  "why.no_limit": "Nincs jövedelemhatár."
 }
