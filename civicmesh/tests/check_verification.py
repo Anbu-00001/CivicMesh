@@ -85,7 +85,7 @@ def main():
             checked.add(phone)
         else:
             fails.append(f"{p['eligibility']['rule_id']}: phone {phone} is shown but neither confirmed nor checked by hand")
-    esc = open(os.path.join(HERE, "walkers", "escalation.jac"), encoding="utf-8").read()
+    esc = open(os.path.join(HERE, "engine", "leads.jac"), encoding="utf-8").read()
     leads = esc[esc.index("glob LEADS"):esc.index("};", esc.index("glob LEADS"))]
     lead_phones = re.findall(r'^\s*"\w+": \("[^"]*", "([^"]*)"', leads, re.M)
     if len(lead_phones) < 6:

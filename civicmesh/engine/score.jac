@@ -158,6 +158,11 @@ glob PERINATAL_MOOD_RE: str = "depress|anxi|panic|can'?t stop crying|crying all 
 # An older adult hit, robbed or neglected (B10): APS, with the Eldercare Locator
 # as the line to call, since APS lists offices but no national number.
 glob ELDER_HARM_RE: str = "(?:hits?|beats?|hurts?|slaps?|push(?:es)?|shoves?|abuses?|neglects?|is (?:hitting|hurting|abusing|neglecting|stealing from)) (?:my |her |his |our )?(?:(?:[6-9]\\d|1[01]\\d)[- ]?(?:year|yr)[- ]?old |elderly |aging |old )(?:mom|mother|dad|father|parents?|grandma|grandmother|grandpa|grandfather|aunt|uncle)|(?:hits?|beats?|hurts?|slaps?|abuses?|neglects?|is (?:hitting|hurting|abusing|neglecting|stealing from)) (?:my |her |his |our )?(?:grandma|grandmother|grandpa|grandfather)|(?:aide|caregiver|home health worker|helper|nurse)\\b[^.!?]{0,30}\\b(?:is )?(?:stealing|taking money|took money|hitting|hurting|yelling at|neglecting)|(?:neglected|abused|mistreated|left alone for days) (?:at|in) (?:his|her|the|a|their|my \\w+'?s) (?:nursing home|care home|assisted living|group home|facility)";
+# A court date or an eviction: the answer can be due within days, so the plan
+# starts with legal help and the list has to hold some.
+glob COURT_RE: str = "\\b(?:court date|court on|hearing|summons|sheriff|eviction notice|notice to (?:quit|vacate)|unlawful detainer|audiencia|citaci[oó]n|orden de desalojo)\\b";
+glob EVICTED_RE: str = COURT_RE + "|evict|desaloj|lock(?:ed|ing)? (?:me|us) out";
+glob TENANT_LEGAL_AID: list = ["tenant-rights-rule", "lsc-rule"];
 glob THROWN_OUT_RE: str = "kicked (?:me )?out|threw me out|thrown out|homeless|nowhere to go|somewhere safe|not safe at home";
 # Narrow programs in the money category: not listed on a guess in a language whose
 # topics aren't read, where they'd push the cash programs off the list.
@@ -694,6 +699,11 @@ def category_weight(cat: str, profile: dict) -> float {
     return 0.0;
 }
 
+"""Whether a question is settled by another answer: "just me" already says there are no children at home."""
+def already_said(key: str, profile: dict) -> bool {
+    return key == "children" and int(profile.get("household_size", 0) or 0) == 1 and "household" in list(profile.get("answered", []));
+}
+
 """Score every resource, keep the relevant ones, rank, and pick the next question.
 
 items: [{"resource": {...}, "rule": {...}, "form": {...}}] for the whole graph.
@@ -713,7 +723,7 @@ def rank_resources(items: list, profile: dict, message: str, limit: int = 6, lan
     if out["ask"]["blocked"] { return out; }
     answered = list(profile.get("answered", []));
     for (key, known) in [("disability", ["disabled"]), ("children", ["children", "no_children", "pregnant"])] {
-        if key not in answered and not [f for f in known if f in flags] {
+        if key not in answered and not already_said(key, profile) and not [f for f in known if f in flags] {
             out["ask"] = {"key": key, "gain": 1.0, "affects": 2, "blocked": False};
             break;
         }
@@ -758,6 +768,9 @@ def _rank(items: list, profile: dict, message: str, limit: int, lang: str) -> di
             low_r = str(message).lower();
             young = "minor" in flags or 0 < int(profile.get("age", 0) or 0) < 18;
             if (young and re.search(RUNAWAY_RE, low_r)) or re.search(CHILD_GONE_RE, low_r) { pinned = True; }
+            # A tenant isn't a runaway: adults facing eviction were sent here
+            # (blind audit, 2026-11, F7).
+            elif not young and not re.search(RUNAWAY_RE, low_r) and re.search(str(TARGETS["tenant"][0]), low_r) { continue; }
         }
         if "trevor project" in name_low {
             low_m = str(message).lower();
@@ -777,6 +790,8 @@ def _rank(items: list, profile: dict, message: str, limit: int, lang: str) -> di
         }
         elder_harm = re.search(ELDER_HARM_RE, str(message).lower()) and not re.search("by accident|accidentally|on accident|by mistake", str(message).lower());
         if "eldercare locator" in name_low and elder_harm { pinned = True; }
+        # An eviction is a court case: rent help alone isn't the whole answer.
+        if w <= 0.0 and str(it["rule"].get("rule_id", "")) in TENANT_LEGAL_AID and category_weight("housing", profile) > 0.0 and re.search(EVICTED_RE, str(message).lower()) { w = 0.9; }
         if w <= 0.0 and not pinned { continue; }
         s = score_resource(res, it["rule"], profile, message, lang);
         s["form"] = it.get("form", {});
@@ -808,7 +823,7 @@ def _rank(items: list, profile: dict, message: str, limit: int, lang: str) -> di
         rw = 1.0 / (1.0 + i);
         if crisis { break; }
         for a in s["asks"] {
-            if a in answered { continue; }
+            if a in answered or already_said(str(a), profile) { continue; }
             voi[a] = voi.get(a, 0.0) + rw * (1.0 - float(s["coverage"]) + 0.2);
         }
     }

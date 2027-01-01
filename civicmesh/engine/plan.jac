@@ -12,6 +12,7 @@ once ("bring your photo ID — needed by 3 of 4 steps").
 
 import re;
 import from engine.messages { msg, has_messages }
+import from engine.score { COURT_RE }
 
 glob URGENCY_W: dict = {"immediate": 3.0, "within_days": 2.0, "within_weeks": 1.0};
 glob WAITLIST_MINUTES: float = 240.0;
@@ -50,8 +51,6 @@ def action_text(name: str, method: str, phone: str, url: str, lang: str) -> str 
 
 # A date with a court comes first: an answer can be due within days, and the first
 # call should be to someone who can help with that (blind audit, 2026-11).
-glob COURT_RE: str = "\\b(?:court date|court on|hearing|summons|sheriff|eviction notice|notice to (?:quit|vacate)|unlawful detainer|audiencia|citaci[oó]n|orden de desalojo)\\b";
-
 """The need the plan should lead with: what the person named, or legal help when a court is involved."""
 def plan_need(profile: dict, message: str) -> str {
     category = str(profile.get("category", ""));
@@ -63,6 +62,9 @@ def plan_need(profile: dict, message: str) -> str {
 def build_plan(ranked: list, urgency: str, lang: str, max_steps: int = 4, need: str = "") -> dict {
     uw = float(URGENCY_W.get(urgency, 1.0));
     pool: list = [s for s in ranked if s["tier"] in ["likely", "possible"] or (s["tier"] == "needs_info" and float(s["p_eligible"]) >= 0.5 and not s.get("office_decides", False)) or s.get("pinned", False)];
+    # With no legal help listed, a court date left every step "another need", and
+    # an eviction with a lost job started at a job centre.
+    if need == "legal" and not [s for s in pool if s["category"] == "legal"] { need = "housing"; }
     jobs: list = [];
     for s in pool {
         form = s.get("form", {}) or {};
@@ -80,7 +82,9 @@ def build_plan(ranked: list, urgency: str, lang: str, max_steps: int = 4, need: 
         ratio = w / max(5.0, minutes);
         # What the person came for comes before a quicker errand for another need.
         if need and not other_need { ratio += 10.0; }
-        if s.get("pinned", False) { ratio += 100.0; w += 100.0; }
+        # A number to call comes before a directory: elder abuse started at Adult
+        # Protective Services, which lists offices but has no national number.
+        if s.get("pinned", False) { ratio += 120.0 if s["contact_phone"] else 90.0; w += 100.0; }
         # A program asked for by name comes first: "Medicaid?" started at a clinic.
         if s.get("named", False) { ratio += 50.0; w += 50.0; }
         jobs.append((ratio, s, form, minutes, w));

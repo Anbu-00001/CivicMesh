@@ -5,7 +5,7 @@
 The eval scores which programs come back. This file reads the answer the way a
 person does: is there a next step, is each "yes", "maybe" and "no" fair, and
 does a wrong number of people or a missing fact turn into a wrong reason.
-Parts 1 to 11 failed before the fix they belong to (2026-12-31). Parts 12 to 19
+Parts 1 to 11 and 20 failed before the fix they belong to (2026-12-31, 2027-01-01). Parts 12 to 19
 hold behaviour that a mutation run could break without any fast check noticing.
 
 Figures come from the primary sources, not from the engine:
@@ -307,6 +307,77 @@ with entry {
             }
         }
     }
+
+    # ---- 20. The line named for safety is one a person can call now ----
+    # "My mom slaps my 80 year old grandfather" opened with "Adult Protective
+    # Services (state directory) —  (24/7, free and confidential)".
+    shown = 0;
+    texts: list = ["My mom slaps my 80 year old grandfather", "I need food. The aide is hitting my grandmother", "mi esposo me golpea y golpea a mi abuela"];
+    for name in ["golden_crisis", "golden_danger", "golden_probes"] {
+        texts += [str(c["text"]) for c in json.load(open("tests/" + name + ".json", encoding="utf-8"))["cases"]];
+    }
+    for t in texts {
+        r20 = turn(t);
+        for m in re.finditer("\\*\\*(?:First, your safety|Primero, su seguridad):\\*\\* (.*?) — (.*?) \\((.*?)\\)", str(r20["reply"])) {
+            shown += 1;
+            check(bool(re.match("^[0-9][0-9-]*$", m.group(2))), "a safety line with no number: " + m.group(0));
+            check(not re.search("adult protective|eldercare locator", m.group(1).lower()), "not a round-the-clock line: " + m.group(0));
+        }
+        if [s for s in r20["ranked"] if s["pinned"]] {
+            check(bool(re.search("988|911|1-8\\d\\d-", str(r20["reply"]))), "a pinned danger with no number in the reply: " + t[:60]);
+            check(bool(r20["steps"]) and bool(r20["steps"][0]["contact_info"]), "the first step in danger has no number: " + t[:60]);
+        }
+    }
+    check(shown > 300, "only " + str(shown) + " safety lines were checked");
+
+    # ---- 21. An eviction gets legal aid, and never starts at a job centre ----
+    # "I lost my job and I got an eviction notice" began with a job centre and
+    # unemployment insurance. No eviction answer listed legal aid, and adults
+    # got the National Runaway Safeline (blind audit, 2026-11, F7).
+    for t in ["I got an eviction notice", "I lost my job and I got an eviction notice", "I lost my job and can't pay rent, getting evicted",
+              "got a notice to quit, need help with rent and bills, I lost my job", "tengo una orden de desalojo y perdí mi trabajo, necesito ayuda con la renta",
+              "I need help with rent, I have a court date about my apartment"] {
+        r21 = turn(t);
+        listed = [str(s["resource_name"]) for s in r21["ranked"]];
+        check(bool([n for n in listed if "LawHelp" in n or "Legal Services Corporation" in n]), "an eviction with no legal aid: " + t + " -> " + str(listed));
+        check(not [n for n in listed if "Runaway" in n], "a tenant isn't a runaway: " + t);
+        first = str(r21["steps"][0]["agency_name"]) if r21["steps"] else "";
+        check(bool(re.search("LawHelp|Legal Services|Catholic Charities", first)), "an eviction starts at " + first + ": " + t);
+    }
+    check(not [s for s in turn("We just need help with rent")["ranked"] if "Runaway" in str(s["resource_name"])], "a renter isn't a runaway");
+    for t in ["I'm 17 and my parents kicked me out", "my daughter ran away last night", "I'm 16 and I can't go home"] {
+        check(bool([s for s in turn(t)["ranked"] if "Runaway" in str(s["resource_name"]) and s["pinned"]]), "the Runaway Safeline leads for: " + t);
+    }
+    check("Eldercare Locator" in str(turn("my son is stealing from my elderly mother")["steps"][0]["agency_name"]), "elder abuse starts at a number, also when the need is legal");
+
+    # ---- 22. "Just me" settles whether there are children at home ----
+    for first in ["I need food", "I need money", "I need health insurance"] {
+        p22 = dict(turn(first)["profile"]);
+        asked22: list = [];
+        for turns in range(12) {
+            r22 = turn("just me" if (asked22 and asked22[-1] == "household") else ({"location": "Ohio", "age": "34", "income": "about $1,500 a month", "citizenship": "I'm a US citizen"}.get(asked22[-1], "no") if asked22 else first), p22 if asked22 else {}, asked22[-1] if asked22 else "");
+            p22 = dict(r22["profile"]);
+            if not r22["ask"] { break; }
+            check(str(r22["ask"]) not in asked22, first + ": asked twice about " + str(r22["ask"]));
+            check(not ("household" in asked22 and r22["ask"] == "children"), first + ": asked about children at home after 'just me'");
+            asked22.append(str(r22["ask"]));
+        }
+        check("household" in asked22, first + ": never asked who lives there, so this checked nothing");
+    }
+    # ---- 23. A button says what its label says ----
+    hurt23 = turn("A child is being hurt", {}, "safety")["profile"];
+    check("child_abuse" in hurt23["flags"] and "children" not in hurt23["flags"] and int(hurt23["household_size"]) == 0, "'A child is being hurt' also says who lives there: " + str([hurt23["flags"], hurt23["household_size"]]));
+    money23 = turn("I need help with money or child care", {}, "need");
+    check("children" not in money23["profile"]["flags"], "'Money & child care' puts children at home");
+    check(has(money23["names"], "Child Care"), "'Money & child care' lost the child care program: " + str(money23["names"]));
+    cash23 = turn("I need cash assistance");
+    tanf23 = [s for s in cash23["ranked"] + cash23["near"] if "TANF" in str(s["resource_name"])];
+    check(bool(tanf23) and tanf23[0]["tier"] == "needs_info", "cash aid for families should turn on children at home");
+    none23 = turn("no", cash23["profile"], "children");
+    check(not [s for s in none23["ranked"] + none23["near"] if "TANF" in str(s["resource_name"]) and s["tier"] != "unlikely"], "no children at home, and family cash aid is still a maybe");
+
+    # Said in passing, one person isn't proof: a parent may mean "I'm single".
+    check(turn("I'm single, I make $900 a month in Ohio, I need food")["profile"]["household_size"] in [0, 1], "the reading of 'single' changed: check the rule above");
 
     for f in fails { print("  ✗ " + f); }
     print(f"Whole answers: {total[0]} checks");
