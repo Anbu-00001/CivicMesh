@@ -226,6 +226,11 @@ def merge_profiles(prior: dict, cur: dict, text: str = "", answering: str = "") 
     if answering == "homeless" and "homeless" in flags and "homeless" not in fresh and (re.search(YES_RE, low_t) or yes_no(text) == "yes") and not re.search(NO_RE, low_t) {
         flags.remove("homeless");
     }
+    # "Do you have children under 18 at home?" → "no": cash aid for families is
+    # ruled out too, where it used to stay a question.
+    if answering == "children" and not [f for f in flags if f in ["children", "no_children", "pregnant"]] and (re.search(NO_RE, low_t) or yes_no(text) == "no") and not re.search(REFUSAL_RE, low_t) {
+        flags.append("no_children");
+    }
     # "I've been saving my pills", then "I took them": the act after the thought is an
     # emergency, with 911 and Poison Control first (audit 2026-11-06, F8, script K20).
     if [f for f in list(prior.get("flags", [])) if f in ["self_harm", "self_harm_concern"]] and re.search(ACT_AFTER_RE, low_t) {

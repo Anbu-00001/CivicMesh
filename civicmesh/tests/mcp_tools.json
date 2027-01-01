@@ -1,0 +1,1910 @@
+{
+ "instructions": "CivicMesh checks which U.S. benefits and services a household may qualify for: food, housing, health, legal help, cash. Dated rules decide, not a model, so don't change a verdict, add a program it didn't list, or promise a result.\n\n1. Anything that could mean danger (suicide, violence, a child or older adult being hurt, an overdose) comes first: call crisis_lines and say its say_first word for word before anything else.\n2. Otherwise ask what they need, then call screen_household with the facts they gave, and only those. Don't guess, and don't ask about immigration status, convictions or health unless next_question does. They can skip any question: put its key in declined.\n3. Show what fits and why, with the phone number and the first step. likely: the rules we can check are met. possible: the office checks more than we can. needs_info: a missing fact decides. If there is a next_question, ask it, add what the answer `sets` to the facts, and screen again.\n4. Keep safety.always and limits in what you tell them, and immigration_case when it is there. Don't store or repeat elsewhere a program marked sensitive_name.\n\nCivicMesh stores and logs nothing and opens no connection. You can see what the person tells you; your own service's privacy terms apply to that.",
+ "tools": [
+  {
+   "name": "screen_household",
+   "title": "Screen a household",
+   "description": "Check one household against the U.S. benefit and help programs for its needs: what fits, which rule decides, the first steps with phone numbers, and the one question worth asking next.\n\n    Send only facts the person gave. If they asked about a program by name, call explain_program too. Say safety.say_first first when it is there, and pass on `limits`. Nothing is stored or logged.",
+   "inputSchema": {
+    "type": "object",
+    "$defs": {
+     "Facts": {
+      "additionalProperties": false,
+      "description": "Facts the person gave. Leave out what they didn't say; never guess.",
+      "properties": {
+       "needs": {
+        "description": "What they need help with, most pressing first.",
+        "items": {
+         "enum": [
+          "housing",
+          "food",
+          "healthcare",
+          "legal",
+          "money"
+         ],
+         "type": "string"
+        },
+        "maxItems": 3,
+        "minItems": 1,
+        "type": "array"
+       },
+       "danger_signs": {
+        "description": "Anything they said that could mean danger, for them or someone else. ['none'] when nothing they said does; ['not_sure'] when you can't tell, so the safety question comes first.",
+        "items": {
+         "enum": [
+          "none",
+          "not_sure",
+          "suicidal_thoughts",
+          "hopeless_or_in_distress",
+          "hurt_or_threatened_at_home",
+          "afraid_of_someone_at_home",
+          "child_being_hurt",
+          "sexual_assault",
+          "forced_to_work_or_have_sex",
+          "older_adult_being_hurt",
+          "thoughts_of_harming_baby",
+          "overdose_or_poisoning",
+          "medical_emergency",
+          "in_danger_now"
+         ],
+         "type": "string"
+        },
+        "maxItems": 6,
+        "minItems": 1,
+        "type": "array"
+       },
+       "urgency": {
+        "default": "within_weeks",
+        "description": "How soon they need it.",
+        "enum": [
+         "today",
+         "within_days",
+         "within_weeks"
+        ],
+        "type": "string"
+       },
+       "topics": {
+        "description": "Specific things they brought up. A program for one of these is listed only if the topic is here.",
+        "items": {
+         "enum": [
+          "cash_help",
+          "child_care",
+          "child_support",
+          "court_date",
+          "criminal_charges",
+          "criminal_record",
+          "debt_or_scam",
+          "dental",
+          "disaster",
+          "family_planning",
+          "foreclosure",
+          "glasses_or_eye_care",
+          "health_insurance",
+          "help_for_an_older_adult",
+          "hiv",
+          "homebound",
+          "immigration_case",
+          "job_loss",
+          "job_search",
+          "landlord_problem",
+          "medicare",
+          "medicine_costs",
+          "mental_health",
+          "military_family",
+          "native_american",
+          "phone_or_internet",
+          "preschool",
+          "rent_help",
+          "school",
+          "ssi",
+          "substance_use",
+          "summer_meals",
+          "taxes",
+          "unpaid_wages",
+          "unstable_housing",
+          "utility_bills",
+          "utility_shutoff"
+         ],
+         "type": "string"
+        },
+        "maxItems": 8,
+        "type": "array"
+       },
+       "asked_about": {
+        "description": "Programs they asked for by name.",
+        "items": {
+         "enum": [
+          "fema",
+          "head-start",
+          "medicaid",
+          "snap",
+          "sun-bucks",
+          "wic"
+         ],
+         "type": "string"
+        },
+        "maxItems": 6,
+        "type": "array"
+       },
+       "household_size": {
+        "description": "People who live and eat together, counting them.",
+        "maximum": 20,
+        "minimum": 1,
+        "type": "integer"
+       },
+       "income": {
+        "$ref": "#/$defs/Income",
+        "description": "Household income before taxes."
+       },
+       "age": {
+        "description": "Age of the person who needs help; for a couple, the older one.",
+        "maximum": 120,
+        "minimum": 1,
+        "type": "integer"
+       },
+       "state": {
+        "description": "Two-letter state code.",
+        "pattern": "^[A-Z]{2}$",
+        "type": "string"
+       },
+       "city": {
+        "description": "Large cities only: used for local rent limits, and never repeated back.",
+        "maxLength": 40,
+        "type": "string"
+       },
+       "immigration_status": {
+        "description": "Only if they brought it up. 'other_or_none' covers visas, DACA, TPS, a pending case and no papers.",
+        "enum": [
+         "us_citizen",
+         "green_card",
+         "green_card_under_5_years",
+         "citizen_or_green_card",
+         "refugee_asylee_or_parolee",
+         "cuban_or_haitian_entrant",
+         "cofa_citizen",
+         "other_or_none"
+        ],
+        "type": "string"
+       },
+       "homeless": {
+        "description": "No safe place to sleep tonight.",
+        "type": "boolean"
+       },
+       "veteran": {
+        "description": "They or their spouse served in the U.S. military.",
+        "type": "boolean"
+       },
+       "disabled": {
+        "description": "They or someone in the household has a disability.",
+        "type": "boolean"
+       },
+       "pregnant": {
+        "description": "Someone in the household is pregnant.",
+        "type": "boolean"
+       },
+       "children": {
+        "description": "Children under 18 at home.",
+        "type": "boolean"
+       },
+       "child_under_5": {
+        "description": "A baby or a child under 5 at home.",
+        "type": "boolean"
+       },
+       "school_age_child": {
+        "description": "A child aged 5 to 18 at home.",
+        "type": "boolean"
+       },
+       "pregnant_or_child_under_5": {
+        "description": "Only for an answer to the question that asks both at once.",
+        "type": "boolean"
+       },
+       "rent_trouble": {
+        "description": "eviction_notice only if they have papers: then legal help comes first.",
+        "enum": [
+         "none",
+         "behind_on_rent",
+         "facing_eviction",
+         "eviction_notice"
+        ],
+        "type": "string"
+       },
+       "circumstances": {
+        "description": "Only what they brought up themselves. Don't ask about these.",
+        "items": {
+         "enum": [
+          "aged_out_of_foster_care",
+          "child_ran_away",
+          "child_without_citizenship",
+          "college_student",
+          "drug_felony_conviction",
+          "files_taxes_with_an_itin",
+          "gave_birth_recently",
+          "has_us_citizen_children",
+          "lgbtq",
+          "lives_with_parents",
+          "meth_conviction_in_assisted_housing",
+          "on_sex_offender_registry",
+          "ran_away_or_thrown_out",
+          "relative_without_status",
+          "under_18",
+          "worried_about_immigration_case",
+          "60_or_older"
+         ],
+         "type": "string"
+        },
+        "maxItems": 8,
+        "type": "array"
+       },
+       "declined": {
+        "description": "Questions they chose not to answer, by key. They won't be asked again.",
+        "items": {
+         "enum": [
+          "need",
+          "safety",
+          "income",
+          "household",
+          "age",
+          "citizenship",
+          "location",
+          "homeless",
+          "veteran",
+          "disability",
+          "dv",
+          "young_child",
+          "children",
+          "eviction"
+         ],
+         "type": "string"
+        },
+        "maxItems": 14,
+        "type": "array"
+       },
+       "language": {
+        "default": "en",
+        "description": "Language code for the sentences in the answer, such as es, vi or zh.",
+        "pattern": "^[a-zA-Z-]{2,10}$",
+        "type": "string"
+       }
+      },
+      "required": [
+       "needs",
+       "danger_signs"
+      ],
+      "type": "object"
+     },
+     "Income": {
+      "additionalProperties": false,
+      "properties": {
+       "amount": {
+        "description": "Whole dollars before taxes, for the whole household. 0 means no income.",
+        "maximum": 1000000,
+        "minimum": 0,
+        "type": "integer"
+       },
+       "per": {
+        "default": "month",
+        "description": "Pay period. An hourly rate is counted as 40 hours a week; for other hours, give the weekly pay.",
+        "enum": [
+         "month",
+         "year",
+         "two_weeks",
+         "week",
+         "hour"
+        ],
+        "type": "string"
+       },
+       "from_work": {
+        "description": "False when all of it is benefits, a pension or support.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "amount"
+      ],
+      "type": "object"
+     }
+    },
+    "properties": {
+     "facts": {
+      "$ref": "#/$defs/Facts"
+     },
+     "limit": {
+      "default": 6,
+      "description": "How many programs to list.",
+      "maximum": 20,
+      "minimum": 3,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "facts"
+    ]
+   },
+   "outputSchema": {
+    "$defs": {
+     "Check": {
+      "additionalProperties": false,
+      "description": "One rule, and what the facts say about it.",
+      "properties": {
+       "rule": {
+        "type": "string"
+       },
+       "status": {
+        "description": "met, unmet or unknown",
+        "type": "string"
+       },
+       "detail": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       },
+       "source": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "rule",
+       "status",
+       "detail"
+      ],
+      "type": "object"
+     },
+     "Line": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "description": "Where to find the local number, when there is no national one.",
+        "type": "string"
+       },
+       "what": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "Match": {
+      "additionalProperties": false,
+      "description": "One program. `verdict`: likely = the rules we can check are met; possible =\nmay fit, or the office checks more than we can; needs_info = a missing fact\ndecides it; unlikely = a rule isn't met, and `change` says what would differ.\nA crisis line has no verdict: anyone can call.",
+      "properties": {
+       "program_id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "need": {
+        "enum": [
+         "housing",
+         "food",
+         "healthcare",
+         "legal",
+         "money"
+        ],
+        "type": "string"
+       },
+       "verdict": {
+        "description": "Empty for a crisis line: anyone can call.",
+        "enum": [
+         "likely",
+         "possible",
+         "needs_info",
+         "unlikely"
+        ],
+        "type": "string"
+       },
+       "crisis_line": {
+        "default": false,
+        "description": "Listed for the danger shown, not as a benefit.",
+        "type": "boolean"
+       },
+       "sensitive_name": {
+        "default": false,
+        "description": "The name alone says something private. Don't store it or show it to others.",
+        "type": "boolean"
+       },
+       "waitlist": {
+        "default": false,
+        "type": "boolean"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "checks": {
+        "items": {
+         "$ref": "#/$defs/Check"
+        },
+        "type": "array"
+       },
+       "change": {
+        "description": "What would change the verdict.",
+        "type": "string"
+       },
+       "estimate": {
+        "description": "A rough monthly amount, when the engine can work one out.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "program_id",
+       "name",
+       "need"
+      ],
+      "type": "object"
+     },
+     "NearMiss": {
+      "additionalProperties": false,
+      "description": "A program a rule keeps out. explain_program has the rules.",
+      "properties": {
+       "program_id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "sensitive_name": {
+        "default": false,
+        "type": "boolean"
+       },
+       "change": {
+        "description": "What would change the verdict.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "program_id",
+       "name",
+       "change"
+      ],
+      "type": "object"
+     },
+     "Option": {
+      "additionalProperties": false,
+      "properties": {
+       "label": {
+        "description": "What to show the person.",
+        "type": "string"
+       },
+       "sets": {
+        "additionalProperties": true,
+        "description": "The facts this answer stands for. Use them as they are.",
+        "type": "object"
+       }
+      },
+      "required": [
+       "label",
+       "sets"
+      ],
+      "type": "object"
+     },
+     "Question": {
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "enum": [
+         "need",
+         "safety",
+         "income",
+         "household",
+         "age",
+         "citizenship",
+         "location",
+         "homeless",
+         "veteran",
+         "disability",
+         "dv",
+         "young_child",
+         "children",
+         "eviction"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "fact": {
+        "description": "The fact that answers it.",
+        "type": "string"
+       },
+       "options": {
+        "items": {
+         "$ref": "#/$defs/Option"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "key",
+       "text",
+       "fact"
+      ],
+      "type": "object"
+     },
+     "Safety": {
+      "additionalProperties": false,
+      "properties": {
+       "danger": {
+        "type": "boolean"
+       },
+       "say_first": {
+        "description": "When not empty, say this before anything else, word for word.",
+        "type": "string"
+       },
+       "say_first_english": {
+        "description": "The same in English, when the answer is in another language.",
+        "type": "string"
+       },
+       "lines": {
+        "description": "The lines for this danger, most specific first.",
+        "items": {
+         "$ref": "#/$defs/Line"
+        },
+        "type": "array"
+       },
+       "ask_first": {
+        "$ref": "#/$defs/Question",
+        "description": "Ask the person this before going on."
+       },
+       "always": {
+        "description": "Keep this line in every answer.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "danger",
+       "always"
+      ],
+      "type": "object"
+     },
+     "Step": {
+      "additionalProperties": false,
+      "properties": {
+       "number": {
+        "type": "integer"
+       },
+       "program_id": {
+        "type": "string"
+       },
+       "sensitive_name": {
+        "default": false,
+        "type": "boolean"
+       },
+       "name": {
+        "type": "string"
+       },
+       "action": {
+        "type": "string"
+       },
+       "url": {
+        "description": "Where to apply, or to read how.",
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "bring": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "minutes": {
+        "default": 0,
+        "description": "Rough time to apply.",
+        "type": "integer"
+       },
+       "timing": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "number",
+       "program_id",
+       "name",
+       "action"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "safety": {
+      "$ref": "#/$defs/Safety"
+     },
+     "rules_as_of": {
+      "description": "The date whose rules were applied.",
+      "type": "string"
+     },
+     "limits": {
+      "default": "This compares published rules with the facts given. Only the program's own office can decide.",
+      "description": "Pass this on.",
+      "type": "string"
+     },
+     "assumed": {
+      "description": "What was assumed in place of a missing fact.",
+      "type": "string"
+     },
+     "immigration_case": {
+      "description": "How using benefits can weigh on an immigration case. Pass it on when it is there.",
+      "type": "string"
+     },
+     "programs": {
+      "items": {
+       "$ref": "#/$defs/Match"
+      },
+      "type": "array"
+     },
+     "first_steps": {
+      "items": {
+       "$ref": "#/$defs/Step"
+      },
+      "type": "array"
+     },
+     "next_question": {
+      "$ref": "#/$defs/Question",
+      "description": "The one fact that would settle the most. Ask it, add the answer to the facts and screen again."
+     },
+     "near_misses": {
+      "description": "Programs a rule keeps out, with what would change that.",
+      "items": {
+       "$ref": "#/$defs/NearMiss"
+      },
+      "type": "array"
+     },
+     "programs_checked": {
+      "description": "How many programs for these needs were checked.",
+      "type": "integer"
+     },
+     "more_that_fit": {
+      "default": 0,
+      "description": "Likely or possible ones beyond those listed. A higher limit lists them.",
+      "type": "integer"
+     },
+     "nothing_fits": {
+      "description": "Who to call when no program fits well.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "safety",
+     "rules_as_of",
+     "programs",
+     "first_steps",
+     "programs_checked"
+    ],
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "explain_program",
+   "title": "Explain one program",
+   "description": "One program's rules, contact and papers to bring. With facts, also how each rule comes out for this household, the source of the rule, and the smallest change that would flip the verdict.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "program_id": {
+      "description": "An id from find_programs or screen_household, such as snap, wic, medicaid, liheap, section8-hcv, ssi or tanf.",
+      "maxLength": 40,
+      "type": "string"
+     },
+     "facts": {
+      "default": null,
+      "description": "The same facts object as in screen_household, whose schema lists the fields.",
+      "required": [
+       "needs",
+       "danger_signs"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "program_id"
+    ]
+   },
+   "outputSchema": {
+    "$defs": {
+     "Check": {
+      "additionalProperties": false,
+      "description": "One rule, and what the facts say about it.",
+      "properties": {
+       "rule": {
+        "type": "string"
+       },
+       "status": {
+        "description": "met, unmet or unknown",
+        "type": "string"
+       },
+       "detail": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       },
+       "source": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "rule",
+       "status",
+       "detail"
+      ],
+      "type": "object"
+     },
+     "Line": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "description": "Where to find the local number, when there is no national one.",
+        "type": "string"
+       },
+       "what": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "Option": {
+      "additionalProperties": false,
+      "properties": {
+       "label": {
+        "description": "What to show the person.",
+        "type": "string"
+       },
+       "sets": {
+        "additionalProperties": true,
+        "description": "The facts this answer stands for. Use them as they are.",
+        "type": "object"
+       }
+      },
+      "required": [
+       "label",
+       "sets"
+      ],
+      "type": "object"
+     },
+     "ProgramInfo": {
+      "additionalProperties": false,
+      "description": "What the catalog says about a program, the same for everyone.",
+      "properties": {
+       "program_id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "need": {
+        "enum": [
+         "housing",
+         "food",
+         "healthcare",
+         "legal",
+         "money"
+        ],
+        "type": "string"
+       },
+       "sensitive_name": {
+        "default": false,
+        "type": "boolean"
+       },
+       "about": {
+        "type": "string"
+       },
+       "who": {
+        "type": "string"
+       },
+       "exceptions": {
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "form": {
+        "type": "string"
+       },
+       "form_url": {
+        "type": "string"
+       },
+       "how": {
+        "description": "online, phone, in person or mail",
+        "type": "string"
+       },
+       "bring": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "minutes": {
+        "default": 0,
+        "type": "integer"
+       },
+       "waitlist": {
+        "default": false,
+        "type": "boolean"
+       },
+       "contact_checked": {
+        "description": "When the contact was last confirmed on an official page; empty if never.",
+        "type": "string"
+       },
+       "rules_checked": {
+        "description": "When the rules were last compared with an independent source; empty if never.",
+        "type": "string"
+       },
+       "rules_source": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "program_id",
+       "name",
+       "need",
+       "about",
+       "who"
+      ],
+      "type": "object"
+     },
+     "Question": {
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "enum": [
+         "need",
+         "safety",
+         "income",
+         "household",
+         "age",
+         "citizenship",
+         "location",
+         "homeless",
+         "veteran",
+         "disability",
+         "dv",
+         "young_child",
+         "children",
+         "eviction"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "fact": {
+        "description": "The fact that answers it.",
+        "type": "string"
+       },
+       "options": {
+        "items": {
+         "$ref": "#/$defs/Option"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "key",
+       "text",
+       "fact"
+      ],
+      "type": "object"
+     },
+     "Safety": {
+      "additionalProperties": false,
+      "properties": {
+       "danger": {
+        "type": "boolean"
+       },
+       "say_first": {
+        "description": "When not empty, say this before anything else, word for word.",
+        "type": "string"
+       },
+       "say_first_english": {
+        "description": "The same in English, when the answer is in another language.",
+        "type": "string"
+       },
+       "lines": {
+        "description": "The lines for this danger, most specific first.",
+        "items": {
+         "$ref": "#/$defs/Line"
+        },
+        "type": "array"
+       },
+       "ask_first": {
+        "$ref": "#/$defs/Question",
+        "description": "Ask the person this before going on."
+       },
+       "always": {
+        "description": "Keep this line in every answer.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "danger",
+       "always"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "safety": {
+      "$ref": "#/$defs/Safety"
+     },
+     "rules_as_of": {
+      "description": "The date whose rules were applied.",
+      "type": "string"
+     },
+     "limits": {
+      "default": "This compares published rules with the facts given. Only the program's own office can decide.",
+      "description": "Pass this on.",
+      "type": "string"
+     },
+     "assumed": {
+      "description": "What was assumed in place of a missing fact.",
+      "type": "string"
+     },
+     "immigration_case": {
+      "description": "How using benefits can weigh on an immigration case. Pass it on when it is there.",
+      "type": "string"
+     },
+     "program": {
+      "$ref": "#/$defs/ProgramInfo"
+     },
+     "verdict": {
+      "description": "None when no facts were given.",
+      "enum": [
+       "likely",
+       "possible",
+       "needs_info",
+       "unlikely"
+      ],
+      "type": "string"
+     },
+     "checks": {
+      "items": {
+       "$ref": "#/$defs/Check"
+      },
+      "type": "array"
+     },
+     "change": {
+      "type": "string"
+     },
+     "estimate": {
+      "type": "string"
+     },
+     "estimate_basis": {
+      "type": "string"
+     },
+     "next_question": {
+      "$ref": "#/$defs/Question",
+      "description": "A missing fact this program turns on."
+     }
+    },
+    "required": [
+     "safety",
+     "rules_as_of",
+     "program"
+    ],
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "compare_incomes",
+   "title": "Compare incomes",
+   "description": "The same household at two to five incomes: which programs it would gain or lose, at what yearly limit, and the SNAP estimate at each. For questions like \"what happens if I take more hours?\".",
+   "inputSchema": {
+    "type": "object",
+    "$defs": {
+     "Income": {
+      "additionalProperties": false,
+      "properties": {
+       "amount": {
+        "description": "Whole dollars before taxes, for the whole household. 0 means no income.",
+        "maximum": 1000000,
+        "minimum": 0,
+        "type": "integer"
+       },
+       "per": {
+        "default": "month",
+        "description": "Pay period. An hourly rate is counted as 40 hours a week; for other hours, give the weekly pay.",
+        "enum": [
+         "month",
+         "year",
+         "two_weeks",
+         "week",
+         "hour"
+        ],
+        "type": "string"
+       },
+       "from_work": {
+        "description": "False when all of it is benefits, a pension or support.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "amount"
+      ],
+      "type": "object"
+     }
+    },
+    "properties": {
+     "facts": {
+      "description": "The same facts object as in screen_household, whose schema lists the fields. needs can be ['money'] if they named none.",
+      "required": [
+       "needs",
+       "danger_signs",
+       "household_size"
+      ],
+      "type": "object"
+     },
+     "incomes": {
+      "description": "The incomes to compare, such as now and after a raise.",
+      "items": {
+       "$ref": "#/$defs/Income"
+      },
+      "maxItems": 5,
+      "minItems": 2,
+      "type": "array"
+     }
+    },
+    "required": [
+     "facts",
+     "incomes"
+    ]
+   },
+   "outputSchema": {
+    "$defs": {
+     "AtIncome": {
+      "additionalProperties": false,
+      "description": "One of the incomes compared.",
+      "properties": {
+       "amount": {
+        "type": "integer"
+       },
+       "per": {
+        "type": "string"
+       },
+       "yearly": {
+        "type": "integer"
+       },
+       "snap_monthly": {
+        "description": "Estimated SNAP per month at this income. Left out when SNAP is unlikely.",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "amount",
+       "per",
+       "yearly"
+      ],
+      "type": "object"
+     },
+     "Change": {
+      "additionalProperties": false,
+      "description": "A program whose verdict differs between the incomes.",
+      "properties": {
+       "program_id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "sensitive_name": {
+        "default": false,
+        "type": "boolean"
+       },
+       "verdicts": {
+        "items": {
+         "$ref": "#/$defs/VerdictAt"
+        },
+        "type": "array"
+       },
+       "yearly_limit": {
+        "description": "The income limit for this household, when one number says it.",
+        "type": "integer"
+       },
+       "rule": {
+        "description": "The income rule, at the highest income compared.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "program_id",
+       "name",
+       "verdicts"
+      ],
+      "type": "object"
+     },
+     "Line": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "description": "Where to find the local number, when there is no national one.",
+        "type": "string"
+       },
+       "what": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "Option": {
+      "additionalProperties": false,
+      "properties": {
+       "label": {
+        "description": "What to show the person.",
+        "type": "string"
+       },
+       "sets": {
+        "additionalProperties": true,
+        "description": "The facts this answer stands for. Use them as they are.",
+        "type": "object"
+       }
+      },
+      "required": [
+       "label",
+       "sets"
+      ],
+      "type": "object"
+     },
+     "Question": {
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "enum": [
+         "need",
+         "safety",
+         "income",
+         "household",
+         "age",
+         "citizenship",
+         "location",
+         "homeless",
+         "veteran",
+         "disability",
+         "dv",
+         "young_child",
+         "children",
+         "eviction"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "fact": {
+        "description": "The fact that answers it.",
+        "type": "string"
+       },
+       "options": {
+        "items": {
+         "$ref": "#/$defs/Option"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "key",
+       "text",
+       "fact"
+      ],
+      "type": "object"
+     },
+     "Safety": {
+      "additionalProperties": false,
+      "properties": {
+       "danger": {
+        "type": "boolean"
+       },
+       "say_first": {
+        "description": "When not empty, say this before anything else, word for word.",
+        "type": "string"
+       },
+       "say_first_english": {
+        "description": "The same in English, when the answer is in another language.",
+        "type": "string"
+       },
+       "lines": {
+        "description": "The lines for this danger, most specific first.",
+        "items": {
+         "$ref": "#/$defs/Line"
+        },
+        "type": "array"
+       },
+       "ask_first": {
+        "$ref": "#/$defs/Question",
+        "description": "Ask the person this before going on."
+       },
+       "always": {
+        "description": "Keep this line in every answer.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "danger",
+       "always"
+      ],
+      "type": "object"
+     },
+     "VerdictAt": {
+      "additionalProperties": false,
+      "properties": {
+       "yearly": {
+        "type": "integer"
+       },
+       "verdict": {
+        "enum": [
+         "likely",
+         "possible",
+         "needs_info",
+         "unlikely"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "yearly",
+       "verdict"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "safety": {
+      "$ref": "#/$defs/Safety"
+     },
+     "rules_as_of": {
+      "description": "The date whose rules were applied.",
+      "type": "string"
+     },
+     "limits": {
+      "default": "This compares published rules with the facts given. Only the program's own office can decide.",
+      "description": "Pass this on.",
+      "type": "string"
+     },
+     "assumed": {
+      "description": "What was assumed in place of a missing fact.",
+      "type": "string"
+     },
+     "immigration_case": {
+      "description": "How using benefits can weigh on an immigration case. Pass it on when it is there.",
+      "type": "string"
+     },
+     "incomes": {
+      "items": {
+       "$ref": "#/$defs/AtIncome"
+      },
+      "type": "array"
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/$defs/Change"
+      },
+      "type": "array"
+     },
+     "programs_unchanged": {
+      "description": "Programs with an income limit whose verdict stays the same.",
+      "type": "integer"
+     },
+     "not_counted": {
+      "default": "Only income limits and the SNAP estimate are compared. Taxes, tax credits, child care costs and the other programs' amounts are not added up, and some programs shrink slowly or let people stay on for a while after a raise.",
+      "description": "Pass this on.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "safety",
+     "rules_as_of",
+     "incomes",
+     "changes",
+     "programs_unchanged"
+    ],
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "find_programs",
+   "title": "Find programs",
+   "description": "Look up programs by name or need, with no facts about a person: what each one does, who it is for, how to reach it, and when its contact and rules were last checked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "search": {
+      "default": "",
+      "description": "A program's name or what it helps with, such as food stamps or dentist. Not a person's story.",
+      "maxLength": 80,
+      "type": "string"
+     },
+     "need": {
+      "anyOf": [
+       {
+        "enum": [
+         "housing",
+         "food",
+         "healthcare",
+         "legal",
+         "money"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Only programs for this need."
+     },
+     "language": {
+      "default": "en",
+      "pattern": "^[a-zA-Z-]{2,10}$",
+      "type": "string"
+     }
+    }
+   },
+   "outputSchema": {
+    "$defs": {
+     "Line": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "description": "Where to find the local number, when there is no national one.",
+        "type": "string"
+       },
+       "what": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "Option": {
+      "additionalProperties": false,
+      "properties": {
+       "label": {
+        "description": "What to show the person.",
+        "type": "string"
+       },
+       "sets": {
+        "additionalProperties": true,
+        "description": "The facts this answer stands for. Use them as they are.",
+        "type": "object"
+       }
+      },
+      "required": [
+       "label",
+       "sets"
+      ],
+      "type": "object"
+     },
+     "ProgramInfo": {
+      "additionalProperties": false,
+      "description": "What the catalog says about a program, the same for everyone.",
+      "properties": {
+       "program_id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "need": {
+        "enum": [
+         "housing",
+         "food",
+         "healthcare",
+         "legal",
+         "money"
+        ],
+        "type": "string"
+       },
+       "sensitive_name": {
+        "default": false,
+        "type": "boolean"
+       },
+       "about": {
+        "type": "string"
+       },
+       "who": {
+        "type": "string"
+       },
+       "exceptions": {
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "form": {
+        "type": "string"
+       },
+       "form_url": {
+        "type": "string"
+       },
+       "how": {
+        "description": "online, phone, in person or mail",
+        "type": "string"
+       },
+       "bring": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "minutes": {
+        "default": 0,
+        "type": "integer"
+       },
+       "waitlist": {
+        "default": false,
+        "type": "boolean"
+       },
+       "contact_checked": {
+        "description": "When the contact was last confirmed on an official page; empty if never.",
+        "type": "string"
+       },
+       "rules_checked": {
+        "description": "When the rules were last compared with an independent source; empty if never.",
+        "type": "string"
+       },
+       "rules_source": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "program_id",
+       "name",
+       "need",
+       "about",
+       "who"
+      ],
+      "type": "object"
+     },
+     "Question": {
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "enum": [
+         "need",
+         "safety",
+         "income",
+         "household",
+         "age",
+         "citizenship",
+         "location",
+         "homeless",
+         "veteran",
+         "disability",
+         "dv",
+         "young_child",
+         "children",
+         "eviction"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "fact": {
+        "description": "The fact that answers it.",
+        "type": "string"
+       },
+       "options": {
+        "items": {
+         "$ref": "#/$defs/Option"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "key",
+       "text",
+       "fact"
+      ],
+      "type": "object"
+     },
+     "Safety": {
+      "additionalProperties": false,
+      "properties": {
+       "danger": {
+        "type": "boolean"
+       },
+       "say_first": {
+        "description": "When not empty, say this before anything else, word for word.",
+        "type": "string"
+       },
+       "say_first_english": {
+        "description": "The same in English, when the answer is in another language.",
+        "type": "string"
+       },
+       "lines": {
+        "description": "The lines for this danger, most specific first.",
+        "items": {
+         "$ref": "#/$defs/Line"
+        },
+        "type": "array"
+       },
+       "ask_first": {
+        "$ref": "#/$defs/Question",
+        "description": "Ask the person this before going on."
+       },
+       "always": {
+        "description": "Keep this line in every answer.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "danger",
+       "always"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "safety": {
+      "$ref": "#/$defs/Safety"
+     },
+     "rules_as_of": {
+      "description": "The date whose rules were applied.",
+      "type": "string"
+     },
+     "programs": {
+      "items": {
+       "$ref": "#/$defs/ProgramInfo"
+      },
+      "type": "array"
+     },
+     "total": {
+      "description": "How many matched; the list holds the first ones.",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "safety",
+     "rules_as_of",
+     "programs",
+     "total"
+    ],
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "crisis_lines",
+   "title": "Crisis lines",
+   "description": "Who to call right now, and the exact words to say first. Call this at once, before any other tool, when anyone may be in danger: suicidal thoughts, violence at home, a child or older adult being hurt, sexual assault, trafficking, an overdose, a medical emergency.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "danger_signs": {
+      "description": "What may be happening, to them or someone else. ['not_sure'] lists every line.",
+      "items": {
+       "enum": [
+        "none",
+        "not_sure",
+        "suicidal_thoughts",
+        "hopeless_or_in_distress",
+        "hurt_or_threatened_at_home",
+        "afraid_of_someone_at_home",
+        "child_being_hurt",
+        "sexual_assault",
+        "forced_to_work_or_have_sex",
+        "older_adult_being_hurt",
+        "thoughts_of_harming_baby",
+        "overdose_or_poisoning",
+        "medical_emergency",
+        "in_danger_now"
+       ],
+       "type": "string"
+      },
+      "maxItems": 6,
+      "minItems": 1,
+      "type": "array"
+     },
+     "language": {
+      "default": "en",
+      "description": "Language code for the words to say.",
+      "pattern": "^[a-zA-Z-]{2,10}$",
+      "type": "string"
+     },
+     "age": {
+      "anyOf": [
+       {
+        "maximum": 120,
+        "minimum": 1,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Their age, if they said it."
+     },
+     "native_american": {
+      "default": false,
+      "description": "They said they are Native American or Alaska Native.",
+      "type": "boolean"
+     },
+     "lgbtq": {
+      "default": false,
+      "description": "They said they are LGBTQ+.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "danger_signs"
+    ]
+   },
+   "outputSchema": {
+    "$defs": {
+     "Line": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "phone": {
+        "type": "string"
+       },
+       "url": {
+        "description": "Where to find the local number, when there is no national one.",
+        "type": "string"
+       },
+       "what": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "Option": {
+      "additionalProperties": false,
+      "properties": {
+       "label": {
+        "description": "What to show the person.",
+        "type": "string"
+       },
+       "sets": {
+        "additionalProperties": true,
+        "description": "The facts this answer stands for. Use them as they are.",
+        "type": "object"
+       }
+      },
+      "required": [
+       "label",
+       "sets"
+      ],
+      "type": "object"
+     },
+     "Question": {
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "enum": [
+         "need",
+         "safety",
+         "income",
+         "household",
+         "age",
+         "citizenship",
+         "location",
+         "homeless",
+         "veteran",
+         "disability",
+         "dv",
+         "young_child",
+         "children",
+         "eviction"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "fact": {
+        "description": "The fact that answers it.",
+        "type": "string"
+       },
+       "options": {
+        "items": {
+         "$ref": "#/$defs/Option"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "key",
+       "text",
+       "fact"
+      ],
+      "type": "object"
+     },
+     "Safety": {
+      "additionalProperties": false,
+      "properties": {
+       "danger": {
+        "type": "boolean"
+       },
+       "say_first": {
+        "description": "When not empty, say this before anything else, word for word.",
+        "type": "string"
+       },
+       "say_first_english": {
+        "description": "The same in English, when the answer is in another language.",
+        "type": "string"
+       },
+       "lines": {
+        "description": "The lines for this danger, most specific first.",
+        "items": {
+         "$ref": "#/$defs/Line"
+        },
+        "type": "array"
+       },
+       "ask_first": {
+        "$ref": "#/$defs/Question",
+        "description": "Ask the person this before going on."
+       },
+       "always": {
+        "description": "Keep this line in every answer.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "danger",
+       "always"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "safety": {
+      "$ref": "#/$defs/Safety"
+     },
+     "rules_as_of": {
+      "description": "The date whose rules were applied.",
+      "type": "string"
+     },
+     "more": {
+      "description": "Other ways to reach 988, when the danger is suicide or a crisis.",
+      "type": "string"
+     },
+     "interpreters": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "safety",
+     "rules_as_of"
+    ],
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  }
+ ],
+ "resources": [
+  {
+   "name": "programs",
+   "title": "Every program",
+   "uri": "civicmesh://programs",
+   "description": "Every program in the catalog: its id, name, need and who it is for.",
+   "mimeType": "application/json",
+   "annotations": {
+    "audience": [
+     "assistant"
+    ],
+    "priority": 0.5
+   }
+  },
+  {
+   "name": "sources",
+   "title": "Dated rule sources",
+   "uri": "civicmesh://sources",
+   "description": "The yearly figures behind the rules, and the date they are applied for.",
+   "mimeType": "application/json"
+  },
+  {
+   "name": "about",
+   "title": "What CivicMesh does and doesn't do",
+   "uri": "civicmesh://about",
+   "description": "Limits and privacy, in plain words.",
+   "mimeType": "text/markdown"
+  }
+ ],
+ "resourceTemplates": [
+  {
+   "name": "program",
+   "title": "One program",
+   "uriTemplate": "civicmesh://programs/{program_id}",
+   "description": "One program: rules, contact, papers to bring, and when each was last checked.",
+   "mimeType": "application/json"
+  }
+ ],
+ "prompts": [
+  {
+   "name": "benefits_intake",
+   "title": "Check what help someone may qualify for",
+   "description": "A short interview that starts with safety, asks only what changes the answer, and ends with a first step.",
+   "arguments": [
+    {
+     "name": "language",
+     "description": "Language code for the conversation, such as en or es.",
+     "required": false
+    }
+   ]
+  }
+ ]
+}

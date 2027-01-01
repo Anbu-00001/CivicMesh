@@ -162,6 +162,9 @@ glob ELDER_HARM_RE: str = "(?:hits?|beats?|hurts?|slaps?|push(?:es)?|shoves?|abu
 # starts with legal help and the list has to hold some.
 glob COURT_RE: str = "\\b(?:court date|court on|hearing|summons|sheriff|eviction notice|notice to (?:quit|vacate)|unlawful detainer|audiencia|citaci[oó]n|orden de desalojo)\\b";
 glob EVICTED_RE: str = COURT_RE + "|evict|desaloj|lock(?:ed|ing)? (?:me|us) out";
+# A landlord who keeps a deposit, harasses or wants someone out is a legal problem
+# as well, and the list held only rent money and vouchers.
+glob LANDLORD_RE: str = "landlord|casero";
 glob TENANT_LEGAL_AID: list = ["tenant-rights-rule", "lsc-rule"];
 glob THROWN_OUT_RE: str = "kicked (?:me )?out|threw me out|thrown out|homeless|nowhere to go|somewhere safe|not safe at home";
 # Narrow programs in the money category: not listed on a guess in a language whose
@@ -663,6 +666,9 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
     benefit: dict = snap_estimate(profile) if rule_id == "snap-rule" and tier != "unlikely" else {};
     value_f = 1.0 + min(0.6, float(benefit.get("monthly", 0)) / 800.0) if benefit else 1.0;
     rank = p_elig * cap_f * specificity * value_f * (0.55 + 0.45 * float(post["ucb"]));
+    # A rule that isn't met comes after one that is only unknown: a voucher over
+    # its income line was listed above rent help that might fit.
+    if soft_unmet and not named { rank = rank * 0.9; }
 
     cfs.sort(key=lambda c: dict : float(c["effort"]));
     return {
@@ -674,6 +680,7 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
         "tier": tier,
         "office_decides": office_decides,
         "named": named,
+        "built_for": bool(targets) and not targeted_unconfirmed,
         "match_score": int(round(p_shown * 100)),
         "approval": post,
         "rank_score": round(rank, 4),
@@ -699,8 +706,10 @@ def category_weight(cat: str, profile: dict) -> float {
     return 0.0;
 }
 
-"""Whether a question is settled by another answer: "just me" already says there are no children at home."""
+"""Whether a question is settled by something else they said: a status, or "just me", which leaves no children at home."""
 def already_said(key: str, profile: dict) -> bool {
+    # "I'm undocumented and need food stamps" was answered with "Are you a U.S. citizen?"
+    if key == "citizenship" { return bool(profile.get("citizenship")); }
     return key == "children" and int(profile.get("household_size", 0) or 0) == 1 and "household" in list(profile.get("answered", []));
 }
 
@@ -768,9 +777,10 @@ def _rank(items: list, profile: dict, message: str, limit: int, lang: str) -> di
             low_r = str(message).lower();
             young = "minor" in flags or 0 < int(profile.get("age", 0) or 0) < 18;
             if (young and re.search(RUNAWAY_RE, low_r)) or re.search(CHILD_GONE_RE, low_r) { pinned = True; }
-            # A tenant isn't a runaway: adults facing eviction were sent here
-            # (blind audit, 2026-11, F7).
-            elif not young and not re.search(RUNAWAY_RE, low_r) and re.search(str(TARGETS["tenant"][0]), low_r) { continue; }
+            # A tenant isn't a runaway, and neither is someone with a light bill or
+            # a flooded house (blind audit, 2026-11, F7). With nowhere to sleep and
+            # no age given, it may be a young person.
+            elif not young and not re.search(RUNAWAY_RE, low_r) and ("homeless" not in flags or re.search(str(TARGETS["tenant"][0]), low_r)) { continue; }
         }
         if "trevor project" in name_low {
             low_m = str(message).lower();
@@ -790,8 +800,8 @@ def _rank(items: list, profile: dict, message: str, limit: int, lang: str) -> di
         }
         elder_harm = re.search(ELDER_HARM_RE, str(message).lower()) and not re.search("by accident|accidentally|on accident|by mistake", str(message).lower());
         if "eldercare locator" in name_low and elder_harm { pinned = True; }
-        # An eviction is a court case: rent help alone isn't the whole answer.
-        if w <= 0.0 and str(it["rule"].get("rule_id", "")) in TENANT_LEGAL_AID and category_weight("housing", profile) > 0.0 and re.search(EVICTED_RE, str(message).lower()) { w = 0.9; }
+        # An eviction is a court case, and a dispute can become one: rent help alone isn't the whole answer.
+        if w <= 0.0 and str(it["rule"].get("rule_id", "")) in TENANT_LEGAL_AID and category_weight("housing", profile) > 0.0 and re.search(EVICTED_RE + "|" + LANDLORD_RE, str(message).lower()) { w = 0.9; }
         if w <= 0.0 and not pinned { continue; }
         s = score_resource(res, it["rule"], profile, message, lang);
         s["form"] = it.get("form", {});

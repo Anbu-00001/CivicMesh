@@ -14,8 +14,8 @@ import re
 from typing import Any
 
 from casetools.facts import FACT_FOR, Facts, Income, to_profile
-from casetools.results import (Change, Check, Comparison, CrisisHelp, Explanation, Line, Match, Option, ProgramInfo,
-                               ProgramList, Question, Safety, Screening, Step)
+from casetools.results import (AtIncome, Change, Check, Comparison, CrisisHelp, Explanation, Line, Match, NearMiss,
+                               Option, ProgramInfo, ProgramList, Question, Safety, Screening, Step, VerdictAt)
 from engine.compose import first_line, reply_language
 from engine.i18n import language_info
 from engine.leads import INTERPRETED, LEAD_ORDER, LEADS, lead_key, lead_lines
@@ -111,7 +111,11 @@ def _safety(flags: list[str], pinned: list[dict[str, Any]], lang: str, ask: bool
     elif pinned:
         say, english = (re.sub(r"\*\*", "", msg(x, "r.crisis_net")) for x in (lang, "en"))
     lines = [Line(name="911", phone="911", what=msg(lang, "esc.emergency"))] if "emergency" in flags else []
-    lines += [Line(name=s["resource_name"], phone=s["contact_phone"]) for s in pinned if s["contact_phone"]]
+    # A number to call comes before a directory, and a line the words above don't
+    # name says what it is for.
+    for s in sorted(pinned, key=lambda s: not s["contact_phone"]):
+        named = bool(s["contact_phone"]) and s["contact_phone"] in say
+        lines.append(Line(name=s["resource_name"], phone=s["contact_phone"], url="" if s["contact_phone"] else s["online_url"], what="" if named else s["description"].split(". ")[0].rstrip(".")))
     return Safety(danger=bool(key or pinned), say_first=say, say_first_english="" if lang == "en" else english, lines=lines,
                   ask_first=question("safety", lang) if ask and not key and not pinned else None, always=_plain(msg(lang, "r.crisis_net")))
 
@@ -120,11 +124,32 @@ def _plain(text: str) -> str:
     return text.replace("**", "")
 
 
+# Who the app shows its note on benefits and immigration cases to
+# (components/ChatPane.impl.jac; tests/check_casetools.py compares the two).
+CASE_STATUSES = ("eligible_immigrant", "humanitarian", "non_citizen", "cuban_haitian_entrant", "cofa")
+
+
+def _immigration_case(profile: dict[str, Any], lang: str, safety: Safety) -> str:
+    """The app's note on how benefits can weigh on a green card case."""
+    asked = "public_charge_q" in profile.get("flags", []) or profile.get("citizenship") in CASE_STATUSES
+    if not asked or safety.danger:
+        return ""
+    return f'{msg(lang, "ui.charge_body")} {msg(lang, "ui.charge_link")}: https://www.immigrationadvocates.org/nonprofit/legaldirectory/'
+
+
+def _assumed(profile: dict[str, Any], cards: list[dict[str, Any]]) -> str:
+    """A limit for "a household of 1" misleads a parent until the size is known, so say it is a stand-in."""
+    if profile.get("household_size") or not [c for s in cards for c in s["criteria"] if re.search("per extra person|for a couple", str(c["detail"]))]:
+        return ""
+    return "Household size isn't known, so income limits are shown for one person, with the amount to add for each other person."
+
+
 def _checks(criteria: list[dict[str, Any]], full: bool) -> list[Check]:
-    """The rules that say something about this person. `full` adds notes and sources."""
+    """The rules that say something about this person. `full` adds living in the
+    right place, notes and sources."""
     out = []
     for c in criteria:
-        if c["key"] == "situation" and c["status"] == "met" and str(c["detail"]).startswith("General program"):
+        if c["status"] == "met" and (c["key"] == "residency" and not full or c["key"] == "situation" and str(c["detail"]).startswith("General program")):
             continue
         out.append(Check(rule=c["label"], status=c["status"], detail=c["detail"], note=str(c.get("note") or "") if full else "", source=str(c.get("source") or "") if full else ""))
     return out
@@ -141,17 +166,17 @@ def _rules_language(lang: str) -> str:
     return lang if lang in ("en", "es") else "en"
 
 
-def screen(facts: Facts) -> Screening:
-    """Check every program against these facts: what fits, why, and what to do first."""
+def screen(facts: Facts, limit: int = 6) -> Screening:
+    """Check the programs for these needs: what fits, why, and what to do first."""
     profile, text = to_profile(facts)
-    return screen_case(profile, text, ask_safety="not_sure" in facts.danger_signs)
+    return screen_case(profile, text, ask_safety="not_sure" in facts.danger_signs, limit=limit)
 
 
-def screen_case(profile: dict[str, Any], text: str = "", items: list[dict[str, Any]] | None = None, ask_safety: bool = False) -> Screening:
+def screen_case(profile: dict[str, Any], text: str = "", items: list[dict[str, Any]] | None = None, ask_safety: bool = False, limit: int = 6) -> Screening:
     """`screen` for a case the app already holds: an engine profile and its text."""
     lang = reply_language(str(profile.get("language") or "en"))
     guessed = bool(profile.get("defaulted_category"))
-    ranking = rank_resources(items or catalog(), profile, text, 6, _rules_language(lang))
+    ranking = rank_resources(items or catalog(), profile, text, limit, _rules_language(lang))
     ranked = [s for s in ranking["ranked"] if s["pinned"] or not guessed]
     pinned = [s for s in ranked if s["pinned"]]
     flags = list(profile.get("flags", []))
@@ -160,16 +185,17 @@ def screen_case(profile: dict[str, Any], text: str = "", items: list[dict[str, A
     for p in plan["steps"]:
         pid = _id_of_name()[p["agency_name"]]
         steps.append(Step(number=p["step_number"], program_id=pid, name=p["agency_name"], sensitive_name=pid in _sensitive() or p["agency_name"] in [s["resource_name"] for s in pinned],
-                          action=p["action_description"], contact=p["contact_info"], url=p["online_url"], bring=p["documents_needed"], minutes=p["estimated_minutes"], timing=p["deadline_label"]))
+                          action=p["action_description"], url=p["online_url"], phone=p["contact_info"] if "@" not in p["contact_info"] else "", bring=p["documents_needed"], minutes=p["estimated_minutes"], timing=p["deadline_label"]))
     safety = _safety(flags, pinned, lang, ask_safety or bool(profile.get("safety_check")))
     credible = ranking["tiers"]["likely"] + ranking["tiers"]["possible"]
     shown = {s["resource_name"] for s in ranked}
     return Screening(
-        safety=safety, rules_as_of=policy_today(),
+        safety=safety, rules_as_of=policy_today(), assumed=_assumed(profile, ranked), immigration_case=_immigration_case(profile, lang, safety),
         programs=[_match(s) for s in ranked], first_steps=steps,
         next_question=None if safety.ask_first else question("need" if guessed else str(ranking["ask"]["key"]), lang),
-        near_misses=[_match(s) for s in ranking["near_misses"] if s["resource_name"] not in shown and not guessed],
-        checked=ranking["all_count"],
+        near_misses=[NearMiss(program_id=m.program_id, name=m.name, sensitive_name=m.sensitive_name, change=m.change)
+                     for m in (_match(s) for s in ranking["near_misses"] if s["resource_name"] not in shown and not guessed)],
+        programs_checked=ranking["all_count"], more_that_fit=max(0, credible - len([s for s in ranked if s["tier"] in ("likely", "possible")])),
         nothing_fits=lead_lines(lead_key([], str(profile.get("category", ""))), lang)[0] if credible == 0 and not guessed and not safety.danger else "")
 
 
@@ -179,10 +205,12 @@ def _info(pid: str, item: dict[str, Any]) -> ProgramInfo:
     manual = seen.get("contact_manual") or {}
     contact = max([d for d in (seen.get("contact_checked") if seen.get("contact_result") == "confirmed" else "", manual.get("checked")) if d], default="")
     rules = seen.get("rules") or {}
+    # Five programs were compared with another rules engine by a script of ours.
+    source = re.sub(r"^tools/.*", "PolicyEngine US, an independent rules engine", rules.get("source") or "")
     return ProgramInfo(program_id=pid, name=r["agency_name"], need=r["category"], sensitive_name=pid in _sensitive(), about=r["description"], who=rule.get("criteria_summary") or "",
                        exceptions=rule.get("exceptions") or "", phone=r.get("contact_phone") or "", url=r.get("online_url") or "", form=form.get("form_name") or "", form_url=form.get("url") or "",
                        how=str(form.get("submission_method") or "").replace("_", " "), bring=form.get("required_documents") or [], minutes=int(form.get("estimated_minutes") or 0),
-                       waitlist=r.get("capacity") == "waitlist", contact_checked=contact, rules_checked=rules.get("checked") or "", rules_source=rules.get("source") or "")
+                       waitlist=r.get("capacity") == "waitlist", contact_checked=contact, rules_checked=rules.get("checked") or "", rules_source=source)
 
 
 @functools.lru_cache(maxsize=1)
@@ -230,7 +258,7 @@ def explain(program_id: str, facts: Facts | None = None) -> Explanation:
         missing.sort(key=lambda a: a not in deciding)
     benefit = dict(s.get("benefit") or {})
     safety = screen_case(profile, text, ask_safety="not_sure" in facts.danger_signs).safety
-    return Explanation(safety=safety, rules_as_of=policy_today(), program=_info(pid, item), verdict=s["tier"], checks=_checks(s["criteria"], True), change=s["counterfactual"],
+    return Explanation(safety=safety, rules_as_of=policy_today(), assumed=_assumed(profile, [s]), immigration_case=_immigration_case(profile, lang, safety), program=_info(pid, item), verdict=s["tier"], checks=_checks(s["criteria"], True), change=s["counterfactual"],
                        estimate=str(benefit.get("label", "")), estimate_basis=" ".join(x for x in (str(benefit.get("basis", "")), f"Source: {benefit['source']}." if benefit.get("source") else "") if x),
                        next_question=question(missing[0], lang) if missing and not safety.danger and not safety.ask_first else None)
 
@@ -260,15 +288,17 @@ def compare_incomes(facts: Facts, incomes: list[Income]) -> Comparison:
         top = max(range(len(incomes)), key=lambda i: incomes[i].yearly)
         line = next((c for c in cards[top]["criteria"] if c["key"] == "income"), {})
         numbers = {int(x["limit"]) for x in limits if x.get("limit")}
-        changes.append(Change(program_id=pid, name=item["resource"]["agency_name"], sensitive_name=pid in _sensitive(), verdicts=verdicts,
-                              yearly_limit=numbers.pop() if len(numbers) == 1 else None, rule=str(line.get("detail", ""))))
+        changes.append(Change(program_id=pid, name=item["resource"]["agency_name"], sensitive_name=pid in _sensitive(), verdicts=[VerdictAt(yearly=i.yearly, verdict=v) for i, v in zip(incomes, verdicts)],
+                              yearly_limit=numbers.pop() if len(numbers) == 1 else None, rule="; ".join(str(line[k]) for k in ("detail", "note") if line.get(k))))
     profile, text = runs[0]
-    return Comparison(safety=screen_case(profile, text, ask_safety="not_sure" in facts.danger_signs).safety, rules_as_of=policy_today(), incomes=incomes,
-                      yearly=[i.yearly for i in incomes], snap_monthly=snap, changes=changes, unchanged=unchanged)
+    safety = screen_case(profile, text, ask_safety="not_sure" in facts.danger_signs).safety
+    return Comparison(safety=safety, rules_as_of=policy_today(), immigration_case=_immigration_case(profile, reply_language(facts.language), safety),
+                      incomes=[AtIncome(amount=i.amount, per=i.per, yearly=i.yearly, snap_monthly=m) for i, m in zip(incomes, snap)], changes=changes, programs_unchanged=unchanged)
 
 
 def crisis_help(danger_signs: list[str], language: str = "en", age: int | None = None, native_american: bool = False, lgbtq: bool = False) -> CrisisHelp:
     """Who to call, for the danger described. With nothing named, every national line."""
+    danger_signs = [s for s in danger_signs if s != "none"] or ["none"]
     facts = Facts(needs=["healthcare"], danger_signs=danger_signs, age=age, language=language,
                   topics=["native_american"] if native_american else [], circumstances=["lgbtq"] if lgbtq else [])
     profile, text = to_profile(facts)

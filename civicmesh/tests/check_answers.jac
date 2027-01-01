@@ -371,13 +371,61 @@ with entry {
     check("children" not in money23["profile"]["flags"], "'Money & child care' puts children at home");
     check(has(money23["names"], "Child Care"), "'Money & child care' lost the child care program: " + str(money23["names"]));
     cash23 = turn("I need cash assistance");
-    tanf23 = [s for s in cash23["ranked"] + cash23["near"] if "TANF" in str(s["resource_name"])];
+    shown23: list = cash23["ranked"] + cash23["near"];
+    tanf23 = [s for s in shown23 if "TANF" in str(s["resource_name"])];
     check(bool(tanf23) and tanf23[0]["tier"] == "needs_info", "cash aid for families should turn on children at home");
     none23 = turn("no", cash23["profile"], "children");
-    check(not [s for s in none23["ranked"] + none23["near"] if "TANF" in str(s["resource_name"]) and s["tier"] != "unlikely"], "no children at home, and family cash aid is still a maybe");
+    left23: list = none23["ranked"] + none23["near"];
+    check(not [s for s in left23 if "TANF" in str(s["resource_name"]) and s["tier"] != "unlikely"], "no children at home, and family cash aid is still a maybe");
+
+    for unsure in ["I don't know", "prefer not to say", "skip", "yes", "no, but I'm pregnant"] {
+        r23 = turn(unsure, cash23["profile"], "children");
+        check("no_children" not in r23["profile"]["flags"], "'" + unsure + "' was taken as no children");
+    }
 
     # Said in passing, one person isn't proof: a parent may mean "I'm single".
     check(turn("I'm single, I make $900 a month in Ohio, I need food")["profile"]["household_size"] in [0, 1], "the reading of 'single' changed: check the rule above");
+
+    # ---- 24. Trouble with a landlord gets tenant help ----
+    # "My landlord won't give back my deposit" listed rent money and vouchers only.
+    for t in ["my landlord won't give back my deposit", "my landlord is harassing me", "my landlord wants me out", "my landlord is selling the house and told us to leave",
+              "I have a problem with my landlord and need housing help", "mi casero no me devuelve el depósito"] {
+        r24 = turn(t);
+        first = str(r24["steps"][0]["agency_name"]) if r24["steps"] else "";
+        check(has(r24["names"], "LawHelp"), "a landlord problem with no tenant help: " + t + " -> " + str(r24["names"]));
+        check("LawHelp" in first or "Legal Services" in first, "a landlord problem starts at " + first + ": " + t);
+    }
+    # Money for rent is what this one is about, landlord or not.
+    rent24 = turn("my landlord raised the rent and I can't pay it");
+    check(has(rent24["names"], "LawHelp") and not "LawHelp" in str(rent24["steps"][0]["agency_name"]), "a rent increase should start with rent help and list tenant help: " + str(rent24["names"]));
+    check(not has(turn("I need help with rent")["names"], "LawHelp"), "plain rent help turned into a legal case");
+    # The Runaway Safeline is for young people who left home, not for a light bill.
+    for t in ["I need help paying my electric bill", "we lost everything in the hurricane", "I need help with housing"] {
+        check(not has(turn(t)["names"], "Runaway"), "an adult's bill or storm isn't a runaway: " + t);
+    }
+    check(has(turn("I have nowhere to sleep tonight")["names"], "Runaway"), "with no age given, a homeless person may be a teenager");
+
+    # ---- 25. A status someone gave is not asked for again ----
+    # "I'm undocumented and I have 2 kids, need food stamps" was answered with
+    # "Are you a U.S. citizen or permanent resident?".
+    for (said25, want25) in [("I'm undocumented", "non_citizen"), ("I'm a refugee", "humanitarian"), ("I have a green card", "eligible_immigrant"), ("I have DACA", "non_citizen"), ("soy indocumentado", "non_citizen")] {
+        for rest in [", I have 2 kids, $1500 a month in Texas, need food stamps", ", family of 3, $2000 a month in California, my kids need health insurance", ", I need help with rent", ", I need food"] {
+            r25 = turn(said25 + rest);
+            check(r25["profile"]["citizenship"] == want25, "'" + said25 + rest + "' is read as " + str(r25["profile"]["citizenship"]));
+            check(r25["ask"] != "citizenship" and "citizen or permanent resident" not in str(r25["reply"]), "asked about status after: " + said25 + rest);
+        }
+    }
+    check("citizenship" in [turn(t)["ask"] for t in ["I live alone in Ohio, I'm 40, $900 a month, no disability, need food stamps", "I'm 34, single mom, 2 kids, Ohio, $1,800 a month, need food"]], "nobody is asked about status any more, so this checked nothing");
+
+    # ---- 26. A legal problem starts with the office for that problem ----
+    # "I need a lawyer. I got an eviction notice" started at an online Q&A that
+    # answers within a few days, ahead of the directory of local legal aid.
+    for (t, want26) in [("I need a lawyer. I got an eviction notice", "LawHelp"), ("I need legal help, I got an eviction notice. Columbus, Ohio", "LawHelp"), ("my landlord won't fix the mold, I need legal help", "LawHelp"),
+                        ("my boss hasn't paid me in three weeks, I need legal help", "Wage and Hour"), ("I need a lawyer, a debt collector is suing me", "Consumer Financial")] {
+        steps26 = turn(t)["steps"];
+        check(bool(steps26) and want26 in str(steps26[0]["agency_name"]), t + " starts at " + (str(steps26[0]["agency_name"]) if steps26 else "nothing"));
+    }
+    check("Free Legal Answers" in str(turn("I need a lawyer")["steps"][0]["agency_name"]), "a legal question with no topic should start with what takes least time");
 
     for f in fails { print("  ✗ " + f); }
     print(f"Whole answers: {total[0]} checks");

@@ -9,14 +9,15 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
-from casetools.facts import PERSONAL, SHAREABLE, Income, Need, QuestionKey, Strict, Verdict
+from casetools.facts import PERSONAL, SHAREABLE, Need, QuestionKey, Strict, Verdict
 
 
 class Line(Strict):
     name: Annotated[str, SHAREABLE]
-    phone: Annotated[str, SHAREABLE]
+    phone: Annotated[str, SHAREABLE] = ""
+    url: Annotated[str, SHAREABLE, Field(description="Where to find the local number, when there is no national one.")] = ""
     what: Annotated[str, SHAREABLE] = ""
 
 
@@ -71,33 +72,50 @@ class Match(Strict):
     estimate: Annotated[str, PERSONAL, Field(description="A rough monthly amount, when the engine can work one out.")] = ""
 
 
+class NearMiss(Strict):
+    """A program a rule keeps out. explain_program has the rules."""
+
+    program_id: Annotated[str, SHAREABLE]
+    name: Annotated[str, SHAREABLE]
+    sensitive_name: Annotated[bool, SHAREABLE] = False
+    change: Annotated[str, PERSONAL, Field(description="What would change the verdict.")]
+
+
 class Step(Strict):
     number: Annotated[int, SHAREABLE]
     program_id: Annotated[str, SHAREABLE]
     sensitive_name: Annotated[bool, SHAREABLE] = False
     name: Annotated[str, SHAREABLE]
     action: Annotated[str, SHAREABLE]
-    contact: Annotated[str, SHAREABLE] = ""
-    url: Annotated[str, SHAREABLE] = ""
+    url: Annotated[str, SHAREABLE, Field(description="Where to apply, or to read how.")] = ""
+    phone: Annotated[str, SHAREABLE] = ""
     bring: Annotated[list[str], SHAREABLE] = []
     minutes: Annotated[int, SHAREABLE, Field(description="Rough time to apply.")] = 0
     timing: Annotated[str, SHAREABLE] = ""
 
 
 class Result(Strict):
-    """What every answer starts and ends with."""
+    """What every answer starts with."""
 
     safety: Annotated[Safety, SHAREABLE]
     rules_as_of: Annotated[str, SHAREABLE, Field(description="The date whose rules were applied.")]
+
+
+class Judged(Result):
+    """An answer with verdicts in it, and what has to be said along with them."""
+
     limits: Annotated[str, SHAREABLE, Field(description="Pass this on.")] = "This compares published rules with the facts given. Only the program's own office can decide."
+    assumed: Annotated[str, SHAREABLE, Field(description="What was assumed in place of a missing fact.")] = ""
+    immigration_case: Annotated[str, PERSONAL, Field(description="How using benefits can weigh on an immigration case. Pass it on when it is there.")] = ""
 
 
-class Screening(Result):
+class Screening(Judged):
     programs: Annotated[list[Match], SHAREABLE]
     first_steps: Annotated[list[Step], SHAREABLE]
     next_question: Annotated[Question | None, SHAREABLE, Field(description="The one fact that would settle the most. Ask it, add the answer to the facts and screen again.")] = None
-    near_misses: Annotated[list[Match], SHAREABLE, Field(description="Programs a rule keeps out, with what would change that.")] = []
-    checked: Annotated[int, SHAREABLE, Field(description="How many programs were checked.")]
+    near_misses: Annotated[list[NearMiss], SHAREABLE, Field(description="Programs a rule keeps out, with what would change that.")] = []
+    programs_checked: Annotated[int, SHAREABLE, Field(description="How many programs for these needs were checked.")]
+    more_that_fit: Annotated[int, SHAREABLE, Field(description="Likely or possible ones beyond those listed. A higher limit lists them.")] = 0
     nothing_fits: Annotated[str, SHAREABLE, Field(description="Who to call when no program fits well.")] = ""
 
 
@@ -129,7 +147,7 @@ class ProgramList(Result):
     total: Annotated[int, SHAREABLE, Field(description="How many matched; the list holds the first ones.")]
 
 
-class Explanation(Result):
+class Explanation(Judged):
     program: Annotated[ProgramInfo, SHAREABLE]
     verdict: Annotated[Verdict | None, SHAREABLE, Field(description="None when no facts were given.")] = None
     checks: Annotated[list[Check], PERSONAL] = []
@@ -139,27 +157,53 @@ class Explanation(Result):
     next_question: Annotated[Question | None, SHAREABLE, Field(description="A missing fact this program turns on.")] = None
 
 
+class AtIncome(Strict):
+    """One of the incomes compared."""
+
+    amount: Annotated[int, PERSONAL]
+    per: Annotated[str, PERSONAL]
+    yearly: Annotated[int, PERSONAL]
+    snap_monthly: Annotated[int | None, PERSONAL, Field(description="Estimated SNAP per month at this income. Left out when SNAP is unlikely.")] = None
+
+
+class VerdictAt(Strict):
+    yearly: Annotated[int, PERSONAL]
+    verdict: Annotated[Verdict, PERSONAL]
+
+
 class Change(Strict):
-    """A program whose verdict differs between the incomes, in their order."""
+    """A program whose verdict differs between the incomes."""
 
     program_id: Annotated[str, SHAREABLE]
     name: Annotated[str, SHAREABLE]
     sensitive_name: Annotated[bool, SHAREABLE] = False
-    verdicts: Annotated[list[Verdict], PERSONAL]
+    verdicts: Annotated[list[VerdictAt], PERSONAL]
     yearly_limit: Annotated[int | None, PERSONAL, Field(description="The income limit for this household, when one number says it.")] = None
     rule: Annotated[str, PERSONAL, Field(description="The income rule, at the highest income compared.")] = ""
 
 
-class Comparison(Result):
-    incomes: Annotated[list[Income], PERSONAL]
-    yearly: Annotated[list[int], PERSONAL]
-    snap_monthly: Annotated[list[int | None], PERSONAL, Field(description="Estimated SNAP per month at each income; null when SNAP is unlikely.")]
+class Comparison(Judged):
+    incomes: Annotated[list[AtIncome], PERSONAL]
     changes: Annotated[list[Change], PERSONAL]
-    unchanged: Annotated[int, PERSONAL, Field(description="Programs with an income limit whose verdict stays the same.")]
-    not_counted: Annotated[str, SHAREABLE] = ("Only income limits and the SNAP estimate are compared. Taxes, tax credits, child care costs and the other "
-                                              "programs' amounts are not added up, and some programs shrink slowly or let people stay on for a while after a raise.")
+    programs_unchanged: Annotated[int, PERSONAL, Field(description="Programs with an income limit whose verdict stays the same.")]
+    not_counted: Annotated[str, SHAREABLE, Field(description="Pass this on.")] = (
+        "Only income limits and the SNAP estimate are compared. Taxes, tax credits, child care costs and the other "
+        "programs' amounts are not added up, and some programs shrink slowly or let people stay on for a while after a raise.")
 
 
 class CrisisHelp(Result):
     more: Annotated[str, SHAREABLE, Field(description="Other ways to reach 988, when the danger is suicide or a crisis.")] = ""
     interpreters: Annotated[str, SHAREABLE] = ""
+
+
+def lean(value: Any) -> Any:
+    """`value` as plain data without the optional fields that are empty.
+
+    Only empty ones: a default with something in it, such as `limits`, has to
+    reach the reader."""
+    if isinstance(value, BaseModel):
+        fields = [(name, field, getattr(value, name)) for name, field in type(value).model_fields.items()]
+        return {name: lean(v) for name, field, v in fields if field.is_required() or v not in ("", [], None, False)}
+    if isinstance(value, list):
+        return [lean(v) for v in value]
+    return value

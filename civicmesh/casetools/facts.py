@@ -25,7 +25,7 @@ from engine.compose import ANSWER_EVIDENCE
 from engine.need_words import NAMED_PROGRAMS
 from engine.parse import STATES
 from engine.policy import hud_local
-from engine.score import BABY_RE, CHILD_GONE_RE, COURT_RE, ELDER_HARM_RE, LGBTQ_RE, PERINATAL_RE, RUNAWAY_RE, SCHOOL_AGE_RE, TARGETS
+from engine.score import BABY_RE, CHILD_GONE_RE, COURT_RE, ELDER_HARM_RE, LANDLORD_RE, LGBTQ_RE, PERINATAL_RE, RUNAWAY_RE, SCHOOL_AGE_RE, TARGETS
 
 
 class Mark:
@@ -68,47 +68,48 @@ DangerSign = Literal["none", "not_sure", "suicidal_thoughts", "hopeless_or_in_di
                      "older_adult_being_hurt", "thoughts_of_harming_baby", "overdose_or_poisoning", "medical_emergency",
                      "in_danger_now"]
 
-# Topic -> (the words that raise it, the engine targets they raise, its own first).
-# tests/check_casetools.py holds the two together. "court date" raises no target:
-# it puts legal help first in the plan.
-TOPICS: dict[str, tuple[str, list[str]]] = {
-    "cash_help": ("cash assistance", ["tanf_fit"]),
-    "child_care": ("child care", ["child_care", "head_start"]),
-    "child_support": ("child support", ["child_support"]),
-    "court_date": ("court date", []),
-    "criminal_charges": ("arrested", ["criminal"]),
-    "criminal_record": ("criminal record", ["conviction"]),
-    "debt_or_scam": ("debt collector", ["consumer"]),
-    "dental": ("dentist", ["dental"]),
-    "disaster": ("natural disaster", ["disaster"]),
-    "family_planning": ("birth control", ["family_planning"]),
-    "foreclosure": ("foreclosure", ["foreclosure"]),
-    "glasses_or_eye_care": ("glasses", ["vision"]),
-    "health_insurance": ("health plan", ["insurance"]),
-    "help_for_an_older_adult": ("elder care", ["older_help"]),
-    "hiv": ("hiv", ["hiv"]),
-    "homebound": ("homebound", ["homebound"]),
-    "immigration_case": ("immigration", ["immigration"]),
-    "job_loss": ("unemployed", ["job_loss"]),
-    "job_search": ("job search", ["job_search"]),
-    "landlord_problem": ("landlord", ["tenant", "eviction_risk"]),
-    "medicare": ("medicare", ["medicare"]),
-    "medicine_costs": ("prescription", ["medication"]),
-    "mental_health": ("depression", ["mental_health"]),
-    "military_family": ("military family", ["military"]),
-    "native_american": ("native american", ["native"]),
-    "phone_or_internet": ("phone bill", ["phone_service"]),
-    "preschool": ("pre-k", ["head_start"]),
-    "rent_help": ("rent", ["tenant"]),
-    "school": ("school", ["school"]),
-    "ssi": ("ssi", ["ssi_fit"]),
-    "substance_use": ("addiction", ["substance"]),
-    "summer_meals": ("summer meals", ["summer_food"]),
-    "taxes": ("taxes", ["taxes"]),
-    "unpaid_wages": ("unpaid wages", ["wage"]),
-    "unstable_housing": ("couch surfing", ["housing_crisis"]),
-    "utility_bills": ("power bill", ["energy"]),
-    "utility_shutoff": ("power bill, shutoff", ["energy", "eviction_risk"]),
+# Topic -> (the words that raise it, the engine targets they raise, its own first,
+# the needs it belongs to). It brings the first of those when none of them was
+# named; two topics describe the person and bring none. "court date" raises no
+# target: it puts legal help first. tests/check_casetools.py holds it all together.
+TOPICS: dict[str, tuple[str, list[str], list[str]]] = {
+    "cash_help": ("cash assistance", ["tanf_fit"], ["money"]),
+    "child_care": ("child care", ["child_care", "head_start"], ["money"]),
+    "child_support": ("child support", ["child_support"], ["legal"]),
+    "court_date": ("court date", [], ["legal"]),
+    "criminal_charges": ("arrested", ["criminal"], ["legal"]),
+    "criminal_record": ("criminal record", ["conviction"], ["legal"]),
+    "debt_or_scam": ("debt collector", ["consumer"], ["legal"]),
+    "dental": ("dentist", ["dental"], ["healthcare"]),
+    "disaster": ("natural disaster", ["disaster"], ["housing"]),
+    "family_planning": ("birth control", ["family_planning"], ["healthcare"]),
+    "foreclosure": ("foreclosure", ["foreclosure"], ["housing"]),
+    "glasses_or_eye_care": ("glasses", ["vision"], ["healthcare"]),
+    "health_insurance": ("health plan", ["insurance"], ["healthcare"]),
+    "help_for_an_older_adult": ("elder care", ["older_help"], ["healthcare"]),
+    "hiv": ("hiv", ["hiv"], ["healthcare"]),
+    "homebound": ("homebound", ["homebound"], []),
+    "immigration_case": ("immigration", ["immigration"], ["legal"]),
+    "job_loss": ("unemployed", ["job_loss"], ["money"]),
+    "job_search": ("job search", ["job_search"], ["money"]),
+    "landlord_problem": ("landlord", ["tenant", "eviction_risk"], ["housing", "legal"]),
+    "medicare": ("medicare", ["medicare"], ["healthcare"]),
+    "medicine_costs": ("prescription", ["medication"], ["healthcare"]),
+    "mental_health": ("depression", ["mental_health"], ["healthcare"]),
+    "military_family": ("military family", ["military"], ["money"]),
+    "native_american": ("native american", ["native"], []),
+    "phone_or_internet": ("phone bill", ["phone_service"], ["money"]),
+    "preschool": ("pre-k", ["head_start"], ["money"]),
+    "rent_help": ("rent", ["tenant"], ["housing", "legal"]),
+    "school": ("school", ["school"], ["legal"]),
+    "ssi": ("ssi", ["ssi_fit"], ["money"]),
+    "substance_use": ("addiction", ["substance"], ["healthcare"]),
+    "summer_meals": ("summer meals", ["summer_food"], ["food"]),
+    "taxes": ("taxes", ["taxes"], ["money"]),
+    "unpaid_wages": ("unpaid wages", ["wage"], ["legal"]),
+    "unstable_housing": ("couch surfing", ["housing_crisis"], ["housing"]),
+    "utility_bills": ("power bill", ["energy"], ["housing"]),
+    "utility_shutoff": ("power bill, shutoff", ["energy", "eviction_risk"], ["housing"]),
 }
 Topic = Literal["cash_help", "child_care", "child_support", "court_date", "criminal_charges", "criminal_record",
                 "debt_or_scam", "dental", "disaster", "family_planning", "foreclosure", "glasses_or_eye_care",
@@ -117,9 +118,10 @@ Topic = Literal["cash_help", "child_care", "child_support", "court_date", "crimi
                 "native_american", "phone_or_internet", "preschool", "rent_help", "school", "ssi", "substance_use",
                 "summer_meals", "taxes", "unpaid_wages", "unstable_housing", "utility_bills", "utility_shutoff"]
 
-# Programs the engine knows by name -> the words it reads. One a person asked
-# for leads the answer.
-NAMED: dict[str, str] = {"fema": "fema", "head-start": "head start", "medicaid": "medicaid", "snap": "food stamps", "sun-bucks": "sun bucks", "wic": "wic"}
+# Programs the engine knows by name -> (the words it reads, the program's need).
+# One a person asked for leads the answer.
+NAMED: dict[str, tuple[str, str]] = {"fema": ("fema", "housing"), "head-start": ("head start", "money"), "medicaid": ("medicaid", "healthcare"),
+                                     "snap": ("food stamps", "food"), "sun-bucks": ("sun bucks", "food"), "wic": ("wic", "food")}
 Named = Literal["fema", "head-start", "medicaid", "snap", "sun-bucks", "wic"]
 
 # Facts that change a rule for a few people: (the engine's flag, words it reads,
@@ -140,13 +142,14 @@ CIRCUMSTANCES: dict[str, tuple[str, str, str]] = {
     "ran_away_or_thrown_out": ("", "kicked out", RUNAWAY_RE),
     "relative_without_status": ("member_no_status", "", ""),
     "under_18": ("minor", "", ""),
+    "worried_about_immigration_case": ("public_charge_q", "", ""),
     "60_or_older": ("senior", "", ""),
 }
 Circumstance = Literal["aged_out_of_foster_care", "child_ran_away", "child_without_citizenship", "college_student",
                        "drug_felony_conviction", "files_taxes_with_an_itin", "gave_birth_recently",
                        "has_us_citizen_children", "lgbtq", "lives_with_parents", "meth_conviction_in_assisted_housing",
                        "on_sex_offender_registry", "ran_away_or_thrown_out", "relative_without_status",
-                       "under_18", "60_or_older"]
+                       "under_18", "worried_about_immigration_case", "60_or_older"]
 
 # Status -> (engine value, flag).
 STATUS: dict[str, tuple[str, str]] = {
@@ -191,7 +194,7 @@ class Strict(BaseModel):
 
 class Income(Strict):
     amount: Annotated[int, PERSONAL, Field(ge=0, le=1_000_000, description="Whole dollars before taxes, for the whole household. 0 means no income.")]
-    per: Annotated[Literal["month", "year", "two_weeks", "week", "hour"], PERSONAL, Field(description="Pay period. An hourly rate is counted as 40 hours a week.")] = "month"
+    per: Annotated[Literal["month", "year", "two_weeks", "week", "hour"], PERSONAL, Field(description="Pay period. An hourly rate is counted as 40 hours a week; for other hours, give the weekly pay.")] = "month"
     from_work: Annotated[bool | None, PERSONAL, Field(description="False when all of it is benefits, a pension or support.")] = None
 
     @property
@@ -203,13 +206,13 @@ class Facts(Strict):
     """Facts the person gave. Leave out what they didn't say; never guess."""
 
     needs: Annotated[list[Need], SHAREABLE, Field(min_length=1, max_length=3, description="What they need help with, most pressing first.")]
-    danger_signs: Annotated[list[DangerSign], PERSONAL, Field(min_length=1, max_length=6, description="Anything that could mean danger, for them or someone else. ['none'] only when nothing does; ['not_sure'] makes the safety question come first.")]
+    danger_signs: Annotated[list[DangerSign], PERSONAL, Field(min_length=1, max_length=6, description="Anything they said that could mean danger, for them or someone else. ['none'] when nothing they said does; ['not_sure'] when you can't tell, so the safety question comes first.")]
     urgency: Annotated[Literal["today", "within_days", "within_weeks"], SHAREABLE, Field(description="How soon they need it.")] = "within_weeks"
-    topics: Annotated[list[Topic], PERSONAL, Field(max_length=8, description="Specific things they brought up. Programs for one topic are listed only if it is here.")] = []
+    topics: Annotated[list[Topic], PERSONAL, Field(max_length=8, description="Specific things they brought up. A program for one of these is listed only if the topic is here.")] = []
     asked_about: Annotated[list[Named], PERSONAL, Field(max_length=6, description="Programs they asked for by name.")] = []
     household_size: Annotated[int | None, PERSONAL, Field(ge=1, le=20, description="People who live and eat together, counting them.")] = None
     income: Annotated[Income | None, PERSONAL, Field(description="Household income before taxes.")] = None
-    age: Annotated[int | None, PERSONAL, Field(ge=1, le=120, description="Age of the person who needs help.")] = None
+    age: Annotated[int | None, PERSONAL, Field(ge=1, le=120, description="Age of the person who needs help; for a couple, the older one.")] = None
     state: Annotated[str | None, PERSONAL, Field(pattern="^[A-Z]{2}$", description="Two-letter state code.")] = None
     city: Annotated[str | None, PERSONAL, Field(max_length=40, description="Large cities only: used for local rent limits, and never repeated back.")] = None
     immigration_status: Annotated[ImmigrationStatus | None, PERSONAL, Field(description="Only if they brought it up. 'other_or_none' covers visas, DACA, TPS, a pending case and no papers.")] = None
@@ -315,9 +318,18 @@ def to_profile(facts: Facts) -> tuple[dict[str, Any], str]:
         add("unearned_income")
     for c in facts.circumstances:
         add(*CIRCUMSTANCES[c][:2])
+        if c in ("has_us_citizen_children", "child_without_citizenship") and not (facts.child_under_5 or "children" in flags):
+            add("children", "kids")
     status, flag = STATUS[facts.immigration_status] if facts.immigration_status else ("", "")
     add(flag)
-    words += [TOPICS[t][0] for t in facts.topics] + [NAMED[p] for p in facts.asked_about]
+    words += [TOPICS[t][0] for t in facts.topics] + [NAMED[p][0] for p in facts.asked_about]
+    # The engine lists programs only for the needs it is given. "I need money for
+    # the electric bill" is a housing need too, so what was named brings its own.
+    needs = list(dict.fromkeys(facts.needs))
+    at_home = [["housing"]] if facts.homeless or facts.rent_trouble not in (None, "none") else []
+    for fits in [*(TOPICS[t][2] for t in facts.topics), *([NAMED[p][1]] for p in facts.asked_about), *at_home]:
+        if fits and not set(fits) & set(needs):
+            needs.append(fits[0])
     known = {key for key, field in FACT_FOR.items() if getattr(facts, field) is not None}
     if facts.child_under_5 or facts.school_age_child:
         known.add("children")
@@ -330,8 +342,7 @@ def to_profile(facts: Facts) -> tuple[dict[str, Any], str]:
     city, state = known_city(facts.city, facts.state)
     text = ". ".join(words)
     return {
-        "language": facts.language, "language_conf": 1.0, "category": facts.needs[0], "category_conf": 1.0,
-        "secondary": [n for n in facts.needs[1:] if n != facts.needs[0]],
+        "language": facts.language, "language_conf": 1.0, "category": needs[0], "category_conf": 1.0, "secondary": needs[1:],
         "urgency": "immediate" if urgent else URGENCY[facts.urgency],
         "income_annual": facts.income.yearly if facts.income else -1, "household_size": facts.household_size or 0,
         "age": age, "state": state, "city": city, "zip": "", "citizenship": status, "flags": flags,
@@ -383,11 +394,17 @@ def from_profile(profile: dict[str, Any], text: str = "") -> Facts:
     if size == 1 and kids:
         size = 0
     age = int(profile.get("age", 0) or 0)
+    needs = [profile["category"]] + [n for n in list(profile.get("secondary", []) or []) if n in get_args(Need) and n != profile["category"]][:2]
+    # The app has settled which needs this case has. A word alone mustn't add one
+    # ("food bank" isn't trouble with a bank), so topics of other needs are left out.
+    topics = [t for t in topics_in(low) if not TOPICS[t][2] or set(TOPICS[t][2]) & set(needs)]
+    if "legal" in needs and not {"landlord_problem", "rent_help"} & set(topics) and re.search(TARGETS["tenant"][0], low):
+        topics.append("landlord_problem")  # mold, repairs, a lease
     return Facts(
-        needs=[profile["category"]] + [n for n in list(profile.get("secondary", []) or []) if n in get_args(Need) and n != profile["category"]][:2],
+        needs=needs,
         danger_signs=signs[:6] or ["none"],
         urgency=next((k for k, v in URGENCY.items() if v == profile.get("urgency")), "within_weeks"),
-        topics=topics_in(low)[:8], asked_about=[p for p in NAMED if re.search(NAMED_PROGRAMS[p + "-rule"], low)],
+        topics=topics[:8], asked_about=[p for p in NAMED if re.search(NAMED_PROGRAMS[p + "-rule"], low) and NAMED[p][1] in needs],
         household_size=size if 1 <= size <= 20 else None,
         income=Income(amount=min(income, 1_000_000), per="year", from_work=False if "unearned_income" in flags else None) if income >= 0 else None,
         age=age if 1 <= age <= 120 else None,
@@ -400,9 +417,11 @@ def from_profile(profile: dict[str, Any], text: str = "") -> Facts:
 def topics_in(text: str) -> list[str]:
     """The topics a text raises, by the engine's own patterns."""
     low = str(text or "").lower()
-    # The first target names the topic. The second counts where it is all that
-    # tells two topics apart: a power bill from a shutoff, a landlord from rent.
-    needed = {n: [TARGETS[t][0] for t in (ts if "eviction_risk" in ts else ts[:1])] or [COURT_RE] for n, (_, ts) in TOPICS.items()}
+    # The first target names the topic. Three need more: a shutoff is a power bill
+    # and a deadline, and the one target for renters covers the landlord and the rent.
+    needed = {n: [TARGETS[t][0] for t in ts[:1]] for n, (_, ts, _) in TOPICS.items()}
+    needed |= {"court_date": [COURT_RE], "landlord_problem": [LANDLORD_RE], "rent_help": [r"\brent|\brenta|alquiler"],
+               "utility_shutoff": [TARGETS["energy"][0], TARGETS["eviction_risk"][0]]}
     return [name for name, patterns in needed.items() if all(re.search(rx, low) for rx in patterns)]
 
 

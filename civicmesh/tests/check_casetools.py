@@ -50,7 +50,7 @@ def check(ok, what):
 
 
 def dump(x):
-    return json.dumps(x.model_dump(exclude_defaults=True) if hasattr(x, "model_dump") else x, ensure_ascii=False)
+    return json.dumps(R.lean(x), ensure_ascii=False)
 
 
 SAFE = {"danger_signs": ["none"]}
@@ -70,17 +70,39 @@ def check_the_words():
     # What two words share on purpose, beyond the topic itself.
     also = {"foreclosure": {"housing_crisis"}, "help_for_an_older_adult": {"elder_abuse"}, "landlord_problem": {"eviction_risk"}, "court_date": set(),
             "mental_health": {"crisis"}, "preschool": {"child_care", "school"}, "unstable_housing": {"homeless"}}
-    for name, (words, targets) in F.TOPICS.items():
+    for name, (words, targets, own) in F.TOPICS.items():
         check(set(targets) <= raised(words), f"topic {name}: {words!r} doesn't raise {set(targets) - raised(words)}")
         extra = raised(words) - set(targets) - also.get(name, set())
         check(not extra, f"topic {name}: {words!r} also raises {extra}")
         check(name in F.topics_in(words), f"topic {name} isn't read back from its own words")
+        check(parse_intake(words)["category"] in ("", *own[:1]), f"topic {name}: {own} here, {parse_intake(words)['category']} in the app")
     check(bool(re.search(COURT_RE, F.TOPICS["court_date"][0])), "court_date doesn't put legal help first")
-    for name, words in F.NAMED.items():
+    for name, (words, need) in F.NAMED.items():
+        check(T._by_id()[name]["resource"]["category"] == need, f"{name} isn't a {need} program")
         check(bool(re.search(NAMED_PROGRAMS[name + "-rule"], words)), f"the engine doesn't read {words!r} as a name for {name}")
     check({n + "-rule" for n in F.NAMED} == set(NAMED_PROGRAMS), "the engine knows a program by name that the facts can't say")
     for name, (_, words, pattern) in F.CIRCUMSTANCES.items():
         check(bool(words) == bool(pattern) and (not pattern or bool(re.search(pattern, words))), f"circumstance {name}: its words miss the engine's pattern")
+
+
+def check_what_was_named():
+    """A topic, a program asked for, or trouble with the home is listed whatever need came with it."""
+    about = {"state": "OH", "household_size": 3, "income": Income(amount=1500), "age": 40, **SAFE}
+    for need in get_args(F.Need):
+        for name, (_, targets, own) in F.TOPICS.items():
+            # The topic's own programs, or any in its need when a rule keeps those out for this person.
+            in_need = {pid: i for pid, i in T._by_id().items() if i["resource"]["category"] in ([need] if need in own else own[:1])}
+            wanted = {pid for pid, i in in_need.items() if set(targets) & set(i["rule"].get("targets") or []) and explain(pid, Facts(needs=[need], topics=[name], **about)).verdict != "unlikely"} or set(in_need)
+            r = screen(Facts(needs=[need], topics=[name], **about), 20)
+            check(not own or wanted & {p.program_id for p in r.programs}, f"{name} with a {need} need: none of {sorted(wanted)[:4]} is listed")
+        for name in F.NAMED:
+            r = screen(Facts(needs=[need], asked_about=[name], **about), 20)
+            check(name in {p.program_id for p in [*r.programs, *r.near_misses]}, f"asked about {name} with a {need} need, and it isn't listed")
+        check("esg-shelter" in {p.program_id for p in screen(Facts(needs=[need], homeless=True, **SAFE)).programs}, f"nowhere to sleep with a {need} need: no shelter")
+        for trouble in [{"rent_trouble": "eviction_notice"}, {"topics": ["landlord_problem"]}]:
+            check("tenant-rights" in {p.program_id for p in screen(Facts(needs=[need], **trouble, **SAFE)).programs}, f"{trouble} with a {need} need: no tenant help")
+    first = [screen(Facts(needs=["money"], topics=["utility_bills"], language=lang, **about)).programs[0].program_id for lang in ("en", "es")]
+    check(first == ["liheap", "liheap"], f"money for the electric bill starts with {first}")
 
 
 def check_danger():
@@ -95,13 +117,16 @@ def check_danger():
             for what, r in [("screen", screen(facts)), ("explain", explain("snap", facts)), ("compare_incomes", compare_incomes(facts, [Income(amount=900), Income(amount=9000)])), ("crisis_help", crisis_help([sign]))]:
                 s = r.safety
                 check(s.danger and s.say_first and s.lines and s.lines[0].phone == phone, f"{what}({sign}, {need}) leads with {s.lines[0].phone if s.lines else 'nothing'}, not {phone}")
-                check(list(r.model_dump(exclude_defaults=True))[0] == "safety", f"{what}: safety isn't the first field")
+                check(list(R.lean(r))[0] == "safety", f"{what}: safety isn't the first field")
+                check(all(x.phone or x.url for x in s.lines), f"{what}({sign}): a line with no way to reach it")
                 check(bool(re.search(r"\b(911|988|1-8\d\d-)", s.say_first)), f"{what}({sign}): the first words hold no number: {s.say_first}")
         check("crisis_line" in dump(screen(Facts(needs=["food"], danger_signs=[sign]))) or phone == "911", f"{sign}: no crisis line in the list")
     both = crisis_help(["overdose_or_poisoning", "suicidal_thoughts"]).safety
     check([x.phone for x in both.lines] == ["911", "1-800-222-1222", "988"], "an overdose is 911, Poison Control, then 988")
     check("1-844-762-8483" in dump(crisis_help(["hurt_or_threatened_at_home"], native_american=True)), "StrongHearts is missing for a Native person hurt at home")
     check("1-866-488-7386" in dump(crisis_help(["suicidal_thoughts"], age=16, lgbtq=True)), "the Trevor Project is missing for an LGBTQ+ teenager")
+    elder = crisis_help(["older_adult_being_hurt"]).safety.lines
+    check([bool(x.phone) for x in elder] == [True, False] and "abuse" in elder[0].what and "abuse" in elder[1].what, f"an older adult being hurt: a number, then the state offices, each with what it is for: {elder}")
     minor = crisis_help(["hurt_or_threatened_at_home"], age=14).safety
     check(minor.lines[0].phone == "1-800-422-4453", "a child hurt at home gets Childhelp first")
     # Unsure: the app's safety question comes first, and every national line is there.
@@ -129,8 +154,7 @@ def check_questions():
             app = merge_profiles(start, parse_intake(sent), sent, key)
             for field, empty in [("income_annual", -1), ("household_size", 0), ("citizenship", "")]:
                 check((app.get(field) or empty) == (typed[field] or empty) or (field == "income_annual" and sets.get("income", {}).get("amount") == 0), f"{key}/{label}: the app reads {field} as {app.get(field)}, the facts as {typed[field]}")
-            # The app keeps "no children" as an answered question, not as a flag.
-            check(set(app.get("flags") or []) == set(typed["flags"]) - ({"no_children"} if key == "children" else set()), f"{key}/{label}: flags {app.get('flags')} in the app, {typed['flags']} from the facts")
+            check(set(app.get("flags") or []) == set(typed["flags"]), f"{key}/{label}: flags {app.get('flags')} in the app, {typed['flags']} from the facts")
             if key == "need":
                 check(app["category"] == typed["category"], f"{key}/{label}: {app['category']} in the app, {typed['category']} from the facts")
             again = screen(Facts(**{"needs": ["housing"], "danger_signs": ["none"], **sets})).next_question
@@ -146,6 +170,35 @@ def check_questions():
         check(len(asked) < 12, f"{need}: {len(asked)} questions: {asked}")
         skipped: dict = {"needs": [need], "declined": [k for k in F.FACT_FOR if k not in ("need", "safety")], **SAFE}
         check(screen(Facts(**skipped)).next_question is None, f"{need}: a declined question is asked")
+
+
+def check_what_goes_along():
+    """The limits, what wasn't counted, the pay period and the immigration note reach the reader."""
+    facts = Facts(needs=["food"], household_size=3, state="OH", **SAFE)
+    for r in [screen(facts), explain("snap", facts), compare_incomes(facts, [Income(amount=900), Income(amount=9000)])]:
+        sent = R.lean(r)
+        check("program's own office" in sent.get("limits", ""), f"{type(r).__name__}: the limits don't reach the reader")
+        check(not [k for k, v in sent.items() if v in ("", [], None)], f"{type(r).__name__}: an empty field is sent")
+        check(type(r)(**r.model_dump()) == r, f"{type(r).__name__} can't be read back")
+    check("not added up" in sent["not_counted"] and sent["incomes"][0]["per"] == "month", "a comparison without its pay period or what it leaves out")
+    # A parent of unknown household size read "a household of 1" as a fact about them.
+    sized, unsized = facts, facts.model_copy(update={"household_size": None, "children": True})
+    for given, wanted in [(sized, False), (unsized, True)]:
+        for r in [screen(given), explain("snap", given)]:
+            check(bool(r.assumed) == wanted, f"{type(r).__name__}, household size {given.household_size}: {r.assumed!r}")
+    check(not explain("feeding-america", unsized).assumed, "a program with no income limit assumes a household size")
+    # The note the app shows under "Benefits and your immigration case", for the same people.
+    with open("components/ChatPane.impl.jac", encoding="utf-8") as f:
+        shown = re.search(r"charge_show: bool = .*?(\[[^\]]*\])\.includes\(pstatus\)", f.read())
+    check(bool(shown) and set(json.loads(shown.group(1))) == set(T.CASE_STATUSES), "the app shows its immigration note to other people than the library does")
+    for status, (value, _) in F.STATUS.items():
+        for lang, word in [("en", "green card"), ("es", "residencia"), ("vi", "thẻ xanh")]:
+            given = facts.model_copy(update={"immigration_status": status, "language": lang})
+            notes = [screen(given).immigration_case, explain("wic", given).immigration_case, compare_incomes(given, [Income(amount=900), Income(amount=9000)]).immigration_case]
+            wanted = value in T.CASE_STATUSES
+            check(len(set(notes)) == 1 and bool(notes[0]) == wanted and (not wanted or word in notes[0] and "https://" in notes[0]), f"{status} in {lang}: {notes[0][:60]!r}")
+    check(bool(screen(facts.model_copy(update={"circumstances": ["worried_about_immigration_case"]})).immigration_case), "someone worried about their case gets no note")
+    check(not screen(facts.model_copy(update={"immigration_status": "green_card", "danger_signs": ["suicidal_thoughts"]})).immigration_case, "in danger, the answer still talks about a green card")
 
 
 HOUSEHOLD = {"needs": ["healthcare", "food"], "danger_signs": ["hurt_or_threatened_at_home", "hopeless_or_in_distress"], "topics": ["hiv", "immigration_case", "substance_use"], "household_size": 7,
@@ -220,6 +273,7 @@ def check_programs():
         check(all(c.status in ("met", "unmet", "unknown") and c.detail for c in card.checks), f"{p.program_id}: an unexplained rule")
         check(card.verdict != "likely" or not [c for c in card.checks if c.status == "unmet"], f"{p.program_id}: likely with an unmet rule")
         check(find_programs(p.program_id).programs[0].program_id == p.program_id, f"{p.program_id}: not found by its own id")
+        check(not p.rules_source or p.rules_source.startswith(("https://", "PolicyEngine US")), f"{p.program_id}: its source, {p.rules_source!r}, is nothing a caller can look up")
     for words, pid in [("food stamps", "snap"), ("WIC", "wic"), ("heating", "liheap"), ("calfresh", "snap"), ("medi-cal", "medicaid")]:
         check(pid in [p.program_id for p in find_programs(words).programs[:3]], f"{words!r} doesn't find {pid}")
     check("%" not in re.sub(r"\d+% (?:of|FPL)|\d+(?:\.\d+)?%", "", dump(screen(facts))) and "chance" not in dump(screen(facts)).lower(), "a result states a chance")
@@ -230,17 +284,22 @@ def check_incomes():
     facts = Facts(needs=["food", "healthcare"], danger_signs=["none"], state="OH", household_size=3, age=34, children=True)
     r = compare_incomes(facts, [Income(amount=2400), Income(amount=3200), Income(amount=9000)])
     by = {c.program_id: c for c in r.changes}
-    check(r.yearly == [28800, 38400, 108000], "pay periods are wrong")
-    check("snap" in by and by["snap"].verdicts[0] == "likely" and by["snap"].verdicts[-1] == "unlikely", "SNAP doesn't end at $108,000 a year")
-    check("snap" in by and by["snap"].yearly_limit and r.yearly[0] < by["snap"].yearly_limit < r.yearly[-1], "the SNAP line isn't between the incomes")
-    check(r.snap_monthly[0] and r.snap_monthly[-1] is None, "the SNAP estimate doesn't stop with SNAP")
+    yearly = [i.yearly for i in r.incomes]
+    check(yearly == [28800, 38400, 108000], "pay periods are wrong")
+    check("snap" in by and by["snap"].verdicts[0].verdict == "likely" and by["snap"].verdicts[-1].verdict == "unlikely", "SNAP doesn't end at $108,000 a year")
+    check("snap" in by and by["snap"].yearly_limit and yearly[0] < by["snap"].yearly_limit < yearly[-1], "the SNAP line isn't between the incomes")
+    check(r.incomes[0].snap_monthly and r.incomes[-1].snap_monthly is None, "the SNAP estimate doesn't stop with SNAP")
     for c in r.changes:
-        alone = [explain(c.program_id, facts.model_copy(update={"income": i})).verdict for i in r.incomes]
-        check(alone == c.verdicts, f"{c.program_id}: {c.verdicts} compared, {alone} one at a time")
+        alone = [(i.yearly, explain(c.program_id, facts.model_copy(update={"income": Income(amount=i.amount, per=i.per)})).verdict) for i in r.incomes]
+        check(alone == [(v.yearly, v.verdict) for v in c.verdicts], f"{c.program_id}: {c.verdicts} compared, {alone} one at a time")
     for amount, per, yearly in [(1000, "month", 12000), (12000, "year", 12000), (500, "two_weeks", 13000), (300, "week", 15600), (10, "hour", 20800)]:
         check(Income(amount=amount, per=per).yearly == yearly, f"${amount} per {per} isn't ${yearly} a year")
+    lsc = [c for c in compare_incomes(facts, [Income(amount=1000), Income(amount=3600)]).changes if c.program_id == "lsc"]
+    check(bool(lsc) and lsc[0].verdicts[-1].verdict == "possible" and "up to 200%" in lsc[0].rule, f"legal aid over its line is 'possible' with no reason: {lsc}")
+    few, all_of_them = screen(facts, 3), screen(facts, 20)
+    check(few.more_that_fit > 0 and all_of_them.more_that_fit == 0 and few.more_that_fit + len([p for p in few.programs if p.verdict in ("likely", "possible")]) == len([p for p in all_of_them.programs if p.verdict in ("likely", "possible")]), "the count of what isn't listed is wrong")
     same = compare_incomes(facts, [Income(amount=1000), Income(amount=12000, per="year")])
-    check(not same.changes and same.unchanged > 5, "the same income twice changes a verdict")
+    check(not same.changes and same.programs_unchanged > 5, "the same income twice changes a verdict")
 
 
 def check_against_the_app():
@@ -284,7 +343,7 @@ def check_it_only_computes():
 
 
 if __name__ == "__main__":
-    for part in [check_the_words, check_danger, check_questions, check_marks, check_errors, check_programs, check_incomes, check_against_the_app, check_it_only_computes]:
+    for part in [check_the_words, check_what_was_named, check_danger, check_questions, check_what_goes_along, check_marks, check_errors, check_programs, check_incomes, check_against_the_app, check_it_only_computes]:
         before = len(fails)
         part()
         print(f"  {'ok ' if len(fails) == before else 'BAD'} {part.__doc__.splitlines()[0]}")
