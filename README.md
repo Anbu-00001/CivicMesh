@@ -22,6 +22,7 @@ pinned: false
 [![Jac](https://img.shields.io/badge/Jac-0.15-7c3aed?style=flat-square)](https://github.com/Jaseci-Labs/jaclang)
 [![byllm](https://img.shields.io/badge/byllm-0.6.7-22c55e?style=flat-square)](https://github.com/Jaseci-Labs/byllm)
 [![NVIDIA NIM](https://img.shields.io/badge/NVIDIA%20NIM-optional%20summary-76b900?style=flat-square)](https://build.nvidia.com)
+[![MCP server](https://img.shields.io/badge/MCP-server-334155?style=flat-square)](./docs/MCP.md)
 [![Languages](https://img.shields.io/badge/languages-69%20drafted%20%C2%B7%200%20reviewed%20%C2%B7%20111%20selectable-2563eb?style=flat-square)](#languages-and-dialects)
 [![Eval](https://img.shields.io/badge/eval-1500%2B%20cases%20%C2%B7%2043%20conversations-16a34a?style=flat-square)](./docs/EVALUATION.md)
 [![CI](https://github.com/Anbu-00001/CivicMesh/actions/workflows/ci.yml/badge.svg)](https://github.com/Anbu-00001/CivicMesh/actions/workflows/ci.yml)
@@ -51,6 +52,7 @@ CivicMesh turns one message, in the person's own words and language, into a rank
 | **Explainable eligibility score** | Hard gates × weighted soft criteria, capped at 97%, banded into likely / possible / needs info / unlikely. Thin evidence yields "needs info" rather than a guess. Near-misses get the smallest change that would qualify ("with a household of 4 or more"). The percentage is a score, not a measured probability: see [what the numbers mean](#what-the-numbers-mean-and-what-they-dont). |
 | **One sharp follow-up question** | The value-of-information question that changes the most matches, with quick replies. |
 | **Plans and routes** | Steps chosen by expected value and ordered by Smith's rule. Longer-term routes use Yen's k-shortest paths over typed `leads_to` edges. |
+| **The same engine inside an AI assistant** | An [MCP server](./docs/MCP.md) gives Claude, Copilot and other assistants five read-only tools: crisis lines, a household screening, one program explained, incomes compared, and a program search. It takes typed facts instead of messages, answers with the rule and its source, and puts the crisis line first. It runs on the person's own computer with no network, storage or model of its own. |
 | **Real local offices** | HUD housing authorities and counselors and HRSA health centers near the user, from keyless federal open data. |
 | **The graph is the product** | Each verdict is a scored `eligible_for` edge. The Graph tab reads the visitor's real case subgraph and draws it as a decision flow (you → your need → programs ranked by verdict → where they lead), then replays it in pipeline order. |
 | **Safety by construction** | Crisis and violence flags that negation can't cancel, plus an escalate-only second layer for indirect wording ("everyone would be better off without me", "he controls my money"). **Quick exit** (button or Shift ×3, labelled in the person's language) and a private session that crisis turns switch on, so a shared phone keeps nothing. Crisis lines are shown on every turn but never written to the stored case. A numbers guard on every model output. No default admin accounts. |
@@ -77,7 +79,7 @@ Turning these into measurements needs more than this repository has: an opt-in a
 
 ## Where it stands
 
-**A working prototype, not a proven crisis tool.** The latest independent blind audit (November 2026) gave it 4 out of 10 for unsupervised crisis use and 6.5 as engineering. Most of what it found has since been fixed, but a new audit, a supervised pilot, a clinician's review and native review of the translations are still to come.
+**A working prototype, not a proven crisis tool.** The latest independent blind audit (November 2026) gave it 4 out of 10 for unsupervised crisis use and 6.5 as engineering. Most of what it found has since been fixed, but a new audit, a supervised pilot, a clinician's review and native review of the translations are still to come. [Ready-made packets](docs/OUTSIDE_REVIEW.md) make each of those reviews an hour or two of work.
 
 On unseen messages it recognizes 74.7% of people at risk, with 1.43% false alarms on legal posts. Treat it as a way to find programs, not as a safety net. The point-by-point status is in [docs/STATUS.md](docs/STATUS.md), and what changed and why is in [docs/HISTORY.md](docs/HISTORY.md).
 
@@ -279,6 +281,7 @@ Full details, retention and limits: [PRIVACY.md](./PRIVACY.md).
 | Same eval, engine transpiled to plain Python | passes, no Jac installed |
 | Policy checks against published figures | all pass |
 | PolicyEngine US oracle | SNAP 98.2% (384 households); Medicaid, CHIP, school meals, WIC 660/660 |
+| MCP server, driven by the official SDK's client | all pass in CI, from the built folder and from a container with no network and a read-only disk |
 | HTTP end-to-end on the Docker image, accessibility, real browser, attack simulations | all pass in CI, 0 axe violations |
 | Real posts labeled by lawyers (held-out, measured, not gated) | DV 70.5%, housing 81.5%, health 78.9%, immigration 79.4% recall |
 
@@ -301,6 +304,13 @@ docker run -p 7860:7860 civicmesh
 cd civicmesh && jac run tests/eval_engine.jac     # regression gate
 ```
 
+**As tools for an AI assistant** (here Claude Code; [others](./docs/MCP.md#connect-an-assistant)):
+
+```bash
+docker build -f Dockerfile.mcp -t civicmesh-mcp .
+claude mcp add civicmesh -- docker run -i --rm --network none --read-only civicmesh-mcp
+```
+
 **Try it:**
 
 | Message | What happens |
@@ -312,6 +322,8 @@ cd civicmesh && jac run tests/eval_engine.jac     # regression gate
 | Pick **Mam** in the language menu, then ask for food | Spanish answer plus a Mam interpreter card |
 
 ## Environment variables
+
+For the app. The MCP server needs none.
 
 | Name | Required | Description |
 |---|---|---|

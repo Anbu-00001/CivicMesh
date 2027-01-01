@@ -88,6 +88,8 @@ claim("docs/TRANSLATION_REVIEW.md", r"\b(\d+) strings each", keys)
 claim("docs/ARCHITECTURE.md", r"resources\.json \((\d+) programs\)", progs)
 claim("docs/ARCHITECTURE.md", r"\bchips in (\d+) languages", langs)
 claim("docs/ENGINE.md", r"\*\*(\d+)\*\* with a message catalog", langs)
+claim("docs/MCP.md", r"which of the (\d+) programs", progs)
+claim("docs/MAINTENANCE.md", r"\| `casetools/`, `cmmcp/` \| ([\d,]+) \|", lines("casetools/*.py", "cmmcp/*.py"), near=0.1)
 claim("docs/MAINTENANCE.md", r"\| `engine/` \| ([\d,]+) \|", lines("engine/*.jac"), near=0.1)
 claim("docs/MAINTENANCE.md", r"\| `walkers/` \+ `graph/` \| ([\d,]+) \|", lines("walkers/*.jac", "graph/*.jac"), near=0.1)
 claim("docs/MAINTENANCE.md", r"\| `llm/` \| ([\d,]+) \|", lines("llm/*.jac"), near=0.1)
@@ -96,6 +98,13 @@ for name, n in sorted(suites.items()):
     claim("docs/EVALUATION.md", r"\| `" + re.escape(name) + r"` \| (\d+) \|", n)
 claim("docs/EVALUATION.md", r"\| `golden_conversations\.json` \| (\d+) \(", len(talks))
 claim("docs/EVALUATION.md", r"\((\d+) turns\)", turns)
+
+# The tools a client sees (tests/mcp_tools.json, held to the server by
+# tests/check_mcp.py) are the ones the document lists, and no others.
+tools = {t["name"] for t in data("tests", "mcp_tools.json")["tools"]}
+listed = set(re.findall(r"(?m)^\| `(\w+)` \|", doc("docs/MCP.md")))
+if listed != tools:
+    fails.append(f"docs/MCP.md lists {sorted(listed)}; the server has {sorted(tools)}")
 
 # These say what a check covers, not how many cases it has: nothing compares
 # a number typed here with the code.

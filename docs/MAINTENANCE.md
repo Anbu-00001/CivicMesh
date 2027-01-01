@@ -12,6 +12,7 @@ prove nothing changed.
 | Layer | Lines, about | What it is | Jac-specific? |
 |---|---:|---|---|
 | `engine/` | 7,600 | Parsing, scoring, the policy tables, planning, routes, message catalogs, privacy scrubbing. Pure functions over dicts; the only imports are the standard library | **No.** `jac jac2py` turns it into plain Python that runs without Jac installed. CI does this on every push and runs the whole eval on the result |
+| `casetools/`, `cmmcp/` | 1,300 | The engine as a typed library, and the MCP server over it | **No.** Plain Python over the engine, in the app or on the ejected copy |
 | `data/` | JSON | The programs, their rules and links, and the message catalogs | No |
 | `tests/golden*.json` | JSON | Cases and multi-turn conversations: the behaviour spec | No. A rewrite in any language can be checked against them |
 | `walkers/` + `graph/` | 2,700 | Graph I/O: store the case, run the pipeline, snapshot, delete | Yes. This is Jac's object-spatial model (nodes, edges, walkers) on jac-scale's SQLite store. `jac eject` outputs Python, but it still imports the jaclang runtime |
@@ -123,6 +124,12 @@ Two jobs keep the catalog honest, and CI enforces the first:
   `tests/check_policy.jac` pins all of these, so a change is deliberate.
   `python3 tools/check_figures.py` lists what is due and when. The weekly
   workflow runs it and opens an issue once something is overdue.
+- **Twice a year, USDA's SNAP chart.** States join, leave and change their limits
+  at any time. In November 2026 Idaho and Indiana were gone from it, the Virgin
+  Islands had gone to 200%, and nothing here had noticed. `SNAP_BBCE` and
+  `SNAP_SAVINGS` hold the
+  [chart](https://www.fns.usda.gov/snap/broad-based-categorical-eligibility), and
+  `tools/check_figures.py` asks for a new look after six months.
 - **In June 2027, the Medicaid work rule.** 31 states, counting D.C., have
   chosen not to end anyone's coverage over it through June 30, 2027. The app
   stops saying so on July 1. Re-read
@@ -136,6 +143,18 @@ Two jobs keep the catalog honest, and CI enforces the first:
   WIC; setup is in each file's docstring) and record the result under `rules`
   in `data/verification.json`. A disagreement is a lead: check the published
   source before changing either side.
+
+## Keeping the MCP server current
+
+- **A change to what an assistant sees** (a tool's name, description or schema)
+  fails `tests/check_mcp.py` until `python tests/check_mcp.py --write` has
+  rewritten `tests/mcp_tools.json`. Read that diff as you would a change to the
+  app's wording: a model acts on it.
+- **Packages.** Edit `requirements.mcp.txt`, then run
+  `python3 civicmesh/tools/hash_requirements.py`. The server's packages are apart
+  from the app's, so its SDK can move ahead of the one jac-scale pins.
+- **A new protocol version** comes with the SDK. Add it to `ERAS` in
+  `tests/check_mcp.py` and keep the older handshake until clients have moved.
 
 ## When a model is retired
 

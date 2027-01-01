@@ -1,6 +1,7 @@
 # Privacy notice
 
-**Last updated: 31 December 2026.** What changed: the app's answer is no longer sent
+**Last updated: 1 January 2027.** What changed: there is now a way to use
+CivicMesh through an AI assistant, with its own section below. The app's answer is no longer sent
 anywhere to be translated, and a summary is only written under English answers. More
 programs are left out of the saved plan because their name alone says what you told us.
 Your browser no longer sends your message a second time for the summary. Two
@@ -118,6 +119,23 @@ state go to HUD's map service (services.arcgis.com, run by Esri) and HRSA's
 **Hugging Face** hosts the app and sees ordinary web traffic, such as your IP
 address. Its privacy policy applies to that.
 
+## If you use CivicMesh through an AI assistant
+
+CivicMesh can also be added to an assistant such as Claude or Copilot, as a small
+program (an MCP server) that runs on your own computer. Everything above is about
+the app. This way is different in one respect that matters:
+
+- **The assistant sees everything you type to it**, and it is usually a model run by
+  a company. That company's privacy terms cover it, not this notice. In the app, no
+  model sees your words.
+- **The CivicMesh program gets only facts**, such as a household size or a state,
+  not your message. It stores nothing, writes no log and opens no connection.
+- **The assistant's program may keep a history** of the chat and of what it asked
+  CivicMesh. Quick exit, Private session and Delete my data don't reach it.
+
+If someone might look through your computer, or you'd rather no company had the
+conversation, use the app. Details: [docs/MCP.md](./docs/MCP.md#privacy).
+
 ## What we can't promise
 
 - The app's answer, which is what gets summarized, says what kind
@@ -184,3 +202,5 @@ repository.
 | Counters forget an address or login once its window passes | `tests/test_cmguard.py` `test_idle_keys_are_forgotten` |
 | Model keys never appear in responses, pages, scripts or logs | `tests/security_e2e.py` S14 (dummy keys planted in CI) |
 | Scrubber: what it catches, what it misses | `tests/check_privacy.jac` (gated cases + printed known misses) |
+| The MCP server takes facts, not messages, repeats nothing it was sent, writes nothing but protocol messages, and works with no network and a read-only disk | `tests/check_mcp.py`, run in CI against the built program and its Docker image |
+| The library under it has no network, file, log or model call | `tests/check_casetools.py` `check_it_only_computes` |

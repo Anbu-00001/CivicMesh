@@ -133,13 +133,21 @@ flowchart TD
 | EITC | A yes up to $51,593 with children and $19,540 without; a question between that and the highest limit ($70,244 and $26,820, filing jointly), because the number of children and the filing status aren't known; a no above it. $0 or benefits alone is a question too: it takes income from work | IRS Rev. Proc. 2025-32 |
 | Limits set locally ("typical") | A little over stays "possible"; more than twice over is a no | the program's own rules |
 | Immigrant eligibility | SNAP: citizens, green-card holders, Cuban/Haitian entrants, COFA citizens (refugees, asylees and parolees out since 2025-07-04). Medicaid/CHIP: the same from 2026-10-01; the card warns before that date and flips after it | P.L. 119-21 §10108, §71109; USDA/FNS memo 2025-12-09 |
-| SNAP estimate | max allotment − 30% of net income (20% deduction on earnings only, not Social Security or pensions; standard deduction). The gross limit is the state's, 130% to 200% of poverty (broad-based categorical eligibility); under it most states drop the net test, six keep it; over it only a household with someone 60+ or disabled can qualify, and the card says so instead of "possible". State minimums: NJ $95, DC $30, MD $40 at 62+. FY2027 from 2026-10-01: max $1,023 for 4, minimum $25 | USDA SNAP FY2027 COLA memo (2026-08-21); USDA BBCE state chart (June 2026) |
+| SNAP estimate | max allotment − 30% of net income (20% deduction on earnings only, not Social Security or pensions; standard deduction). The gross limit is the state's, 130% to 200% of poverty (broad-based categorical eligibility); under it most states drop the net test and don't count savings (five keep the net test; Arkansas, Louisiana, Nebraska and Texas limit savings); over it only a household with someone 60+ or disabled can qualify, and the card says so instead of "possible". State minimums: NJ $95, DC $30, MD $40 at 62+. FY2027 from 2026-10-01: max $1,023 for 4, minimum $25 | USDA SNAP FY2027 COLA memo (2026-08-21); USDA BBCE state chart (updated 2026-11-18) |
 | Work rules (notes, not scored) | SNAP: adults 18–64 without a child under 14 get 3 months in 3 years unless working 80 h/month or exempt. Medicaid expansion adults 19–64: 80 h/month of work, school or volunteering, by state. A parent is told what changes once the youngest child is 14. 31 states, counting D.C., won't end coverage over it before 2027-07-01, and the note says that first; Alaska starts 2027-07-01; the other expansion states enforce it from 2027-01-01 or earlier | P.L. 119-21 §10102, §71119; KFF state data, 2026-12-21 |
 | Seasonal | Summer Food Service Program runs June–August | USDA SFSP |
 
 Unknown household size? The limit is shown for one person with the per-person increment. A household that might qualify gets "needs info", not a no. An income over the line for eight people is a no that names the household size it would take.
 
 "I have no money", with no lost job, tax question or disability named, fits none of the cash programs, which are each for one situation. The engine then ranks food help as a second need and asks about a disability, then children, since those open SSI, SSDI and TANF.
+
+**What comes first.** Programs rank by score, capacity and value, and the plan takes its steps from that list. A few rules sit on top, each from a wrong first step someone would have been sent to:
+- A legal problem starts at its own office. An eviction starts at the legal aid directory, not at an online service that answers in a few days or at a job center.
+- Tenant legal help is listed for any problem with a landlord, such as a kept deposit or harassment. A housing need with such a problem is planned as a legal one, unless the message is about rent or a bill.
+- A program with a rule the person doesn't meet ranks a tenth lower, unless they asked for it by name.
+- The National Runaway Safeline is for a young person, someone who ran away or was thrown out, and someone with nowhere to sleep tonight. It no longer appears for a light bill or an eviction.
+- A step with a phone number comes before a directory.
+- "No" to the question about children also rules out cash aid for families. "I don't know" doesn't.
 
 **Known gaps:**
 - Area median income is HUD's local figure for 106 cities and a labeled national estimate elsewhere.

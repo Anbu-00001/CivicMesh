@@ -12,7 +12,10 @@ Thank you. The most useful contributions, in order:
    message, name or contact details.
 3. **Corrections to program data or rules.** Wrong phone numbers, closed
    programs, outdated income limits, immigrant-eligibility rules. Cite a source.
-4. Code. Please open an issue first for anything bigger than a fix.
+4. **An outside review.** A crisis counselor, a benefits lawyer, or an auditor who
+   hasn't seen the code: [docs/OUTSIDE_REVIEW.md](./docs/OUTSIDE_REVIEW.md) has a
+   packet for each.
+5. Code. Please open an issue first for anything bigger than a fix.
 
 ## Running the checks
 
@@ -26,6 +29,9 @@ jac run tests/check_answers.jac      # whole answers, read the way a person read
 rm -rf .jac/data && jac test tests/test_privacy_graph.jac   # in-process walkers
 jac run tests/eval_external.jac      # real posts (measured, not gated)
 python3 -m unittest tests.test_cmguard   # abuse protection: limits, tokens, model budget
+sh tools/build_mcp.sh        # the MCP server, into ../dist/civicmesh-mcp
+PYTHONPATH=../dist/civicmesh-mcp ../dist/civicmesh-mcp/.venv/bin/python tests/check_casetools.py
+../dist/civicmesh-mcp/.venv/bin/python tests/check_mcp.py -- ../dist/civicmesh-mcp/civicmesh-mcp
 ```
 
 With the app running (`docker build -t civicmesh . && docker run -p 7860:7860 civicmesh`):
@@ -37,7 +43,8 @@ CI runs all of these on every pull request.
 
 `main` is protected, for the maintainer too. Every change lands through a pull
 request, and three CI jobs must pass first: the engine eval, the same eval on
-the engine ejected to plain Python, and the Docker end-to-end run. No approval
+the engine ejected to plain Python, and the Docker end-to-end run. A fourth
+builds the MCP server and tests it from a folder and from its image. No approval
 is required while the project has one maintainer.
 
 ```bash

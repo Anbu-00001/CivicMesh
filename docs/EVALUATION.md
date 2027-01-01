@@ -47,10 +47,14 @@ jac run tests/check_privacy.jac           # what the scrubber catches, keeps, an
 jac run tests/check_narration_guard.jac   # invented program names, promises, words that send someone away from help, links read aloud
 jac run tests/check_policy.jac            # dated rules against published figures: SNAP, the Medicaid work rule by state, P.L. 119-21, SSI, EITC
 jac run tests/check_answers.jac           # whole answers: a next step, fair yes/maybe/no, the crisis line first, 911 and 988 in every language
+python3 tests/check_casetools.py          # the typed library: every danger sign, every question, every program, and the app's own cases as typed facts
+python3 tests/check_mcp.py                # the MCP server, spoken to by the official SDK's client and by raw bytes
 jac run tests/check_prior.jac             # the client-held profile: ranges, and flags the person's own words must support
 rm -rf .jac/data && jac test tests/test_privacy_graph.jac   # also test_schema and persona_*; clean store, see docs/MAINTENANCE.md
 jac run tests/eval_external.jac           # real posts, downloaded on the first run; measured, not gated
 ```
+
+The two Python files run on the folder `tools/build_mcp.sh` makes; [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-checks) has the commands.
 
 With the app running:
 

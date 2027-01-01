@@ -103,6 +103,8 @@ def look_by(rec):
 
 
 def main():
+    if set(sys.argv[1:]) - {"--dry-run", "--strict"}:  # --help used to start 150 requests
+        sys.exit(__doc__)
     dry = "--dry-run" in sys.argv
     today = datetime.date.today().isoformat()
     progs = json.load(open(CATALOG, encoding="utf-8"))["resources"]
