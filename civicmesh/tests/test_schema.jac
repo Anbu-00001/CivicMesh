@@ -8,10 +8,11 @@ behavior is intentionally not exercised here - that arrives in Phase 2 tests.
 Run: `jac test tests/test_schema.jac`
 """
 
+import inspect;
 import from graph.nodes { PersonNode, NeedNode, ResourceNode, EligibilityRuleNode, FormNode, ApplicationNode }
 import from graph.edges { has_need, eligible_for, governed_by, requires_form, applied_to }
 import from graph.seed_data { seed }
-import from llm.stubs { NeedProfile, UnderstoodNeed, Narration }
+import from llm.stubs { NeedProfile, UnderstoodNeed, narrate_turn }
 
 test "node_instantiation" {
     person = PersonNode(
@@ -122,12 +123,15 @@ test "seed_loader_populates_graph" {
 }
 
 test "llm_return_types_constructible" {
-    # The only two LLM calls left: the routing fallback (UnderstoodNeed) and
-    # the background narration (Narration). Eligibility is never an LLM type.
+    # The only two LLM calls: the routing fallback (UnderstoodNeed) and the
+    # optional summary, which is plain text. Eligibility is never an LLM type.
     profile = NeedProfile(category="legal", urgency="within_weeks", family_size=1, location_zip="10001", language="en", details="Need help with eviction defense.");
     assert profile.category == "legal";
     u = UnderstoodNeed(category="food", language="zh", monthly_income=1500, household_size=3, state="TX", english_summary="Needs food.");
     assert u.monthly_income == 1500 and u.household_size == 3;
-    n = Narration(message="Here is what I found.", chips=["How do I apply for SNAP?"]);
-    assert len(n.chips) == 1;
+}
+
+test "the_summary_model_has_no_way_to_get_the_message" {
+    # PRIVACY.md promises it: the call takes the language and the engine's facts.
+    assert list(inspect.signature(narrate_turn).parameters.keys()) == ["language", "facts"];
 }

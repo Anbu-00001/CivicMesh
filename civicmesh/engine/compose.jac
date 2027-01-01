@@ -18,7 +18,7 @@ import from engine.i18n { yes_no, unspaced_chars, ascii_digits }
 import from engine.facts_i18n { zh_number }
 import from engine.parse { _annualize }
 import from engine.followup { followup_intent }
-import from engine.messages { msg, has_messages }
+import from engine.messages { msg, has_messages, quick_options }
 
 glob MERGE_FIELDS: list = ["income_annual", "household_size", "age", "state", "city", "zip", "citizenship"];
 glob LOCATION_FIELDS: list = ["state", "city", "zip"];
@@ -119,6 +119,13 @@ button sends no prior.
 """
 def merge_profiles(prior: dict, cur: dict, text: str = "", answering: str = "") -> dict {
     if prior { cur = apply_correction(prior, cur, str(text)); }
+    # A tapped answer says what its button says. "A child is being hurt" also made
+    # the household two people, and "money or child care" put children at home.
+    if answering in ["need", "safety"] and str(text).strip() in [str(o[1]) for o in quick_options(answering, "en")] {
+        cur = dict(cur);
+        cur["household_size"] = 0;
+        cur["flags"] = [f for f in list(cur.get("flags", [])) if f != "children"];
+    }
     # "What's the phone number?" asks about the case and answers nothing pending.
     asked = followup_intent(str(text));
     if asked { answering = ""; }
@@ -219,6 +226,11 @@ def merge_profiles(prior: dict, cur: dict, text: str = "", answering: str = "") 
     if answering == "homeless" and "homeless" in flags and "homeless" not in fresh and (re.search(YES_RE, low_t) or yes_no(text) == "yes") and not re.search(NO_RE, low_t) {
         flags.remove("homeless");
     }
+    # "Do you have children under 18 at home?" → "no": cash aid for families is
+    # ruled out too, where it used to stay a question.
+    if answering == "children" and not [f for f in flags if f in ["children", "no_children", "pregnant"]] and (re.search(NO_RE, low_t) or yes_no(text) == "no") and not re.search(REFUSAL_RE, low_t) {
+        flags.append("no_children");
+    }
     # "I've been saving my pills", then "I took them": the act after the thought is an
     # emergency, with 911 and Poison Control first (audit 2026-11-06, F8, script K20).
     if [f for f in list(prior.get("flags", [])) if f in ["self_harm", "self_harm_concern"]] and re.search(ACT_AFTER_RE, low_t) {
@@ -317,12 +329,35 @@ def crisis_alone(profile: dict, pinned: list) -> bool {
     return bool(pinned) and bool(profile.get("crisis_only") or profile.get("defaulted_category"));
 }
 
+# Pinned, but not a line that answers at 3 a.m.: a state directory with no number
+# of its own, and an information line with office hours.
+glob NOT_A_HOTLINE: str = "adult protective|eldercare locator";
+
+"""The pinned line to name first, or {} when none of them answers day and night.
+"My mom slaps my 80 year old grandfather" opened with "Adult Protective
+Services —  (24/7, free and confidential)": no number, and not true of it
+(found 2027-01-01)."""
+def first_line(pinned: list) -> dict {
+    for s in pinned {
+        if s["contact_phone"] and not re.search(NOT_A_HOTLINE, str(s["resource_name"]).lower()) { return s; }
+    }
+    return {};
+}
+
 def crisis_lines(lang: str, profile: dict, pinned: list) -> list {
     flags = list(profile.get("flags", []));
     self_harm = "self_harm" in flags or "self_harm_concern" in flags;
     lines: list = [];
     if "emergency" in flags { lines.append(msg(lang, "r.emergency")); }
-    lines.append(msg(lang, "r.safety", {"name": pinned[0]["resource_name"], "phone": pinned[0]["contact_phone"]}));
+    first = first_line(pinned);
+    if first {
+        lines.append(msg(lang, "r.safety", {"name": first["resource_name"], "phone": first["contact_phone"]}));
+    } else {
+        if not self_harm { lines.append(msg(lang, "r.crisis_net")); }
+        for s in pinned {
+            if s["contact_phone"] { lines.append(msg(lang, "r.start", {"agency": s["resource_name"], "action": msg(lang, "act.call", {"phone": s["contact_phone"]})})); }
+        }
+    }
     if self_harm {
         # Written by hand in the two languages a person here can check; the
         # catalogs are machine-drafted, and this isn't a line to guess at.
@@ -337,6 +372,26 @@ def crisis_lines(lang: str, profile: dict, pinned: list) -> list {
         lines.append(more);
     }
     return lines;
+}
+
+glob WHY_ORDER: list = ["why.situation", "why.income", "why.age", "why.children", "why.no_limit"];
+
+"""Why the plan starts where it does: what the engine's own checks found.
+
+This used to be the hosted model's job ("name the first program and why"), and
+it could only guess: the model is never told what the person said. Here each
+reason is a rule the person was checked against and met. Whole sentences from
+the catalog, two at most, so no language has to join fragments, and it still
+works when every hosted model is gone (both were, for a month, 2026-11)."""
+def why_line(lang: str, ranked: list, steps: list) -> str {
+    first = str(steps[0]["agency_name"]) if steps else "";
+    for s in ranked {
+        if s["resource_name"] != first or s.get("pinned", False) or s["tier"] not in ["likely", "possible"] { continue; }
+        met = [str(c.get("why", "")) for c in list(s.get("criteria", [])) if c["status"] == "met"];
+        reasons = [msg(lang, k) for k in WHY_ORDER if k in met][:2];
+        return msg(lang, "r.why", {"reason": " ".join(reasons)}) if reasons else "";
+    }
+    return "";
 }
 
 """Reply from the message catalog: the same sentences as EN/ES, in `lang`."""
@@ -354,8 +409,9 @@ def compose_catalog(lang: str, profile: dict, ranking: dict, plan: dict, routes:
     }
     lines: list = [];
     if "emergency" in list(profile.get("flags", [])) { lines.append(msg(lang, "r.emergency")); }
-    if pinned {
-        lines.append(msg(lang, "r.safety", {"name": pinned[0]["resource_name"], "phone": pinned[0]["contact_phone"]}));
+    first = first_line(pinned);
+    if first {
+        lines.append(msg(lang, "r.safety", {"name": first["resource_name"], "phone": first["contact_phone"]}));
     }
     if likely and maybe {
         lines.append(msg(lang, "r.found_more", {"n": len(likely), "m": len(maybe)}));
@@ -368,13 +424,15 @@ def compose_catalog(lang: str, profile: dict, ranking: dict, plan: dict, routes:
     }
     if steps {
         lines.append(msg(lang, "r.start", {"agency": steps[0]["agency_name"], "action": steps[0]["action_description"]}));
+        why = why_line(lang, ranked, steps);
+        if why { lines.append(why); }
     }
     # Routes between programs had no source for their timings, so none is stated (audit 2026-11-06, F7).
     if question {
         lines.append(msg(lang, "r.question", {"question": question}));
     }
     # Danger can come up in any message, not only the first (audit 2026-11-06, F1).
-    if not pinned { lines.append(msg(lang, "r.crisis_net")); }
+    if not first { lines.append(msg(lang, "r.crisis_net")); }
     return "\n\n".join(lines);
 }
 
@@ -403,8 +461,8 @@ def compose_reply(lang: str, profile: dict, ranking: dict, plan: dict, routes: l
         return "\n\n".join(crisis_lines(lang, profile, pinned));
     }
     if "emergency" in list(profile.get("flags", [])) { lines.append(msg(lang, "r.emergency")); }
-    if pinned {
-        p = pinned[0];
+    p = first_line(pinned);
+    if p {
         lines.append(("**Primero, su seguridad:** " if es else "**First, your safety:** ") + p["resource_name"] + " — " + p["contact_phone"] + (" (24/7, gratis y confidencial)." if es else " (24/7, free and confidential)."));
     }
     if likely {
@@ -426,11 +484,13 @@ def compose_reply(lang: str, profile: dict, ranking: dict, plan: dict, routes: l
     if steps {
         s0 = steps[0];
         lines.append(("**Empiece aquí:** " if es else "**Start here:** ") + s0["agency_name"] + " — " + s0["action_description"] + ".");
+        why = why_line(lang, ranked, steps);
+        if why { lines.append(why); }
     }
     if question {
         lines.append(("**Una pregunta para afinar esto:** " if es else "**One question to sharpen this:** ") + question);
     }
-    if not pinned { lines.append(msg(lang, "r.crisis_net")); }
+    if not p { lines.append(msg(lang, "r.crisis_net")); }
     return "\n\n".join(lines);
 }
 

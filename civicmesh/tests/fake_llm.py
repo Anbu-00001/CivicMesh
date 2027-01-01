@@ -2,8 +2,9 @@
 
     python3 civicmesh/tests/fake_llm.py 8799
 
-Answers POST /v1/chat/completions like a model would (structured output for
-narration, the source text back for translation), and records every request:
+Answers POST /v1/chat/completions like a model would (for a summary, a sentence
+that names the engine's first step; for a translation, the source text back),
+and records every request:
 GET /__stats returns {"requests", "max_concurrent", "auth_headers_seen", "by_model"};
 a model whose name contains "retired" answers 410 Gone, as NVIDIA's API did
 for a retired model; one whose name contains "slow" answers only after
@@ -15,6 +16,7 @@ many model calls the app made and prove the budget bounds them.
 
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -29,7 +31,13 @@ def reply_for(body: dict) -> dict:
     messages = body.get("messages") or []
     last = str(messages[-1].get("content", "")) if messages else ""
     wants_json = bool(body.get("response_format")) or "json" in json.dumps(body.get("tools", "")).lower()
-    content = json.dumps({"message": "Here is what I found for you, and the next step to take.", "chips": []}) if wants_json else last[-2000:]
+    # The app drops a summary that doesn't name the engine's first program.
+    step = None if last.startswith("Translate") else re.search(r"first step: (.+?) — ", last)
+    # Asked to translate, it returns the text it was given: a perfect translation.
+    source = re.search(r"<text>\n(.*)\n</text>", last, re.S)
+    content = f"Here is what I found for you. Start with {step.group(1)}." if step else (source.group(1) if source else last[-2000:])
+    if wants_json:
+        content = json.dumps({"message": content, "chips": []})
     msg = {"role": "assistant", "content": content}
     if body.get("tools"):
         fn = body["tools"][0].get("function", {}).get("name", "respond")

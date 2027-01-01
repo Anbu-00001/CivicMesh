@@ -9,6 +9,8 @@
 /civicmesh/engine/privacy.jac       @Anbu-00001
 /civicmesh/walkers/escalation.jac   @Anbu-00001
 /civicmesh/walkers/narrate.jac      @Anbu-00001
+/civicmesh/casetools/               @Anbu-00001
+/civicmesh/cmmcp/                   @Anbu-00001
 /civicmesh/data/resources.json      @Anbu-00001
 /civicmesh/data/i18n/               @Anbu-00001
 /PRIVACY.md                         @Anbu-00001

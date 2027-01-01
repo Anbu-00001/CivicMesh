@@ -156,5 +156,11 @@
   "ui.privacy_2": "Sua mensagem é lida neste servidor para encontrar programas. Ela não é salva: guardamos só o que o sistema entendeu (o tipo de ajuda, a urgência, o tamanho da família, a renda).",
   "ui.privacy_3": "Suas palavras não são enviadas a nenhum modelo de IA. O resumo e a tradução opcionais são escritos a partir da resposta do sistema (nomes de programas, telefones, o próximo passo), não do que você digitou.",
   "ui.privacy_4": "Mensagens de crise (autolesão, abuso) são respondidas por código fixo.",
-  "ui.privacy_5": "Seu caso fica guardado até você apagá-lo, ou 30 dias após sua última mensagem. Sem anúncios, sem rastreamento, sem venda."
+  "ui.privacy_5": "Seu caso fica guardado até você apagá-lo, ou 30 dias após sua última mensagem. Sem anúncios, sem rastreamento, sem venda.",
+  "r.why": "**Por que este:** {reason}",
+  "why.situation": "É feito para situações como a sua.",
+  "why.income": "Sua renda parece baixa o suficiente.",
+  "why.age": "Sua idade atende à regra.",
+  "why.children": "É para famílias com crianças.",
+  "why.no_limit": "Não tem limite de renda."
 }

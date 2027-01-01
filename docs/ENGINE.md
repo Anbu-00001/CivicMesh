@@ -19,8 +19,8 @@ flowchart TD
     Q -->|no| ASK[Ask: what do you need help with?<br/>+ four quick replies<br/>the words are not sent to a model]:::ok
     ASK -.->|only if an operator opts in| LLM[Routing model · 3.5 s cap]:::llm
     ANS --> TIER{Support tier}:::det
-    TIER -->|message catalog · 51| NATIVE[Composed in the language:<br/>answer · question · quick replies<br/>chips · labels · crisis lines]:::ok
-    TIER -->|no catalog yet| GEM[Translated after the answer:<br/>Riva Translate / Gemma 4]:::llm
+    TIER -->|message catalog · 69| NATIVE[Composed in the language:<br/>answer · question · quick replies<br/>chips · labels · crisis lines]:::ok
+    TIER -->|no catalog yet · 16| CARD2[Answer in English<br/>+ interpreter card]:::human
     TIER -->|spoken-only| CARD[Answer in Spanish / English<br/>+ interpreter card]:::human
     MAYAN --> CARD
 
@@ -34,24 +34,24 @@ flowchart TD
 
 | Tier | Languages | What happens |
 |---|---|---|
-| **Native** | **51** with a message catalog: English, Spanish, Chinese (Simplified), Cantonese (Traditional), Vietnamese, Korean, Tagalog, Russian, Ukrainian, Arabic, Persian, Haitian Creole, Portuguese, French, Polish, Hindi, Urdu, Bengali, Punjabi, Gujarati, Telugu, Tamil, Malayalam, Nepali, Japanese, Khmer, Hmong, Somali, Amharic, Tigrinya, Burmese, Thai, Lao, German, Italian, Greek, Armenian, Romanian, Turkish, Indonesian, Swahili, Pashto, Bosnian/Croatian/Serbian, Dutch, Czech, Slovak, Hungarian, Bulgarian, Lithuanian, Latvian, Albanian | The first response is entirely in the language: the answer, plan steps, follow-up question, quick replies, chips, card labels and crisis lines |
-| **Instant** | **75**: English, Spanish, Chinese (Mandarin and written Cantonese), Tagalog, Cebuano, Ilocano, Vietnamese, Arabic, French, Haitian Creole, Korean, Russian, Ukrainian, Portuguese, Cape Verdean Creole, German, Italian, Polish, Hindi, Urdu, Punjabi, Bengali, Gujarati, Telugu, Tamil, Malayalam, Kannada, Marathi, Nepali, Persian (Farsi/Dari), Pashto, Kurdish (Sorani and Kurmanji), Turkish, Hebrew, Yiddish, Greek, Armenian, Georgian, Romanian, Albanian, Bosnian/Croatian/Serbian (both scripts), Bulgarian, Czech, Slovak, Hungarian, Dutch, Kazakh, Uzbek, Mongolian, Japanese, Thai, Lao, Khmer, Burmese, Hmong, Indonesian, Amharic, Tigrinya, Oromo, Somali, Swahili, Kinyarwanda/Kirundi, Lingala, Yoruba, Igbo, Hausa, Twi, Wolof, Fula, Samoan, Tongan, Jamaican Patois, Quechua; plus romanized Hindi and Tamil | Language and need identified in about 1 ms, with the user's own words highlighted |
-| **Translated** | Routed languages without a catalog yet (Cebuano, Ilocano, Kurdish, Hebrew, Yiddish, Georgian, Kazakh, Uzbek, Oromo, Kinyarwanda, Yoruba, Igbo, Hausa, …) and the rest of the 111 | The answer arrives in English at once; the short strings, then the full answer, are translated by **Gemma 4 31B** (Riva Translate where it covers the language) — with an honest "didn't arrive in time" note and a retry button if the free endpoint is slow |
+| **Native** | **69** with a message catalog: English, Spanish, Chinese (Simplified), Cantonese (Traditional), Vietnamese, Korean, Tagalog, Russian, Ukrainian, Arabic, Persian, Haitian Creole, Portuguese, French, Polish, Hindi, Urdu, Bengali, Punjabi, Gujarati, Telugu, Tamil, Malayalam, Nepali, Japanese, Khmer, Hmong, Somali, Amharic, Tigrinya, Burmese, Thai, Lao, German, Italian, Greek, Armenian, Romanian, Turkish, Indonesian, Swahili, Pashto, Bosnian/Croatian/Serbian, Dutch, Czech, Slovak, Hungarian, Bulgarian, Lithuanian, Latvian, Albanian, Hebrew, Yiddish, Macedonian, Belarusian, Georgian, Kazakh, Kyrgyz, Uzbek, Tajik, Mongolian, Marathi, Kannada, Sinhala, Malay, Hindi in Latin letters, Cebuano, Yoruba, Central Kurdish (Sorani) | The first response is entirely in the language: the answer, plan steps, follow-up question, quick replies, chips, card labels and crisis lines |
+| **Instant** | **75**: English, Spanish, Chinese (Mandarin and written Cantonese), Tagalog, Cebuano, Ilocano, Vietnamese, Arabic, French, Haitian Creole, Korean, Russian, Ukrainian, Portuguese, Cape Verdean Creole, German, Italian, Polish, Hindi, Urdu, Punjabi, Bengali, Gujarati, Telugu, Tamil, Malayalam, Kannada, Marathi, Nepali, Persian (Farsi/Dari), Pashto, Kurdish (Sorani and Kurmanji), Turkish, Hebrew, Yiddish, Greek, Armenian, Georgian, Romanian, Albanian, Bosnian/Croatian/Serbian (both scripts), Bulgarian, Czech, Slovak, Hungarian, Dutch, Kazakh, Uzbek, Mongolian, Japanese, Thai, Lao, Khmer, Burmese, Hmong, Indonesian, Amharic, Tigrinya, Oromo, Somali, Swahili, Kinyarwanda/Kirundi, Lingala, Yoruba, Igbo, Hausa, Twi, Wolof, Fula, Samoan, Tongan, Jamaican Patois, Quechua; plus romanized Hindi and Tamil | Language and need identified in a few milliseconds, with the user's own words highlighted |
+| **English for now** | **16** without a catalog: Oromo, Kinyarwanda, Hausa, Igbo, Lingala, Ilocano, Samoan, Tongan, Twi, Wolof, Fula, Karen, Kurmanji Kurdish, Cape Verdean Creole, Jamaican Patois and Tamil in Latin letters | The answer in English, a line saying so, and an interpreter card that is already open. Ten had a draft that failed the check below; for six the drafting model said it couldn't write one. An operator who has a translation model they trust can name it in `CIVICMESH_POLYGLOT_MODELS`, and it then translates after the answer is on screen |
 | **Interpreter card** | **26** mostly spoken languages without reliable machine translation today: Mam, K'iche', Q'anjob'al, Q'eqchi', Kaqchikel, Akateko, Chuj, Ixil, Mixtec, Zapotec, Triqui, Nahuatl, Purépecha, Tseltal/Tsotsil, Garifuna, Quechua, Dinka, Nuer, Chuukese, Marshallese, Chamorro, Chin, Kachin, Bambara, Ewe, and "Mayan language (unspecified)" | The answer comes in the language most speakers also use (Spanish for Mesoamerican languages), plus a card to show staff: *"I speak Mam. Please get me a free Mam interpreter."* |
 
 A picker in the chat header lists all 111 languages by their own names, for when detection guesses wrong or the language is spoken rather than written.
 
 **Why a catalog instead of translating at runtime.** The first version translated the question, the chips and the full answer with Riva and Gemma after the answer appeared. On the live Space (NVIDIA NIM free tier: 40 requests a minute, shared GPUs) four parallel Riva calls all timed out at 9 s, the full-answer Gemma call timed out, and the follow-up strings arrived 18 s after the answer, so for that long a Chinese speaker saw English buttons. Everything the engine says is a template filled with facts, so the templates are translated once and composed at request time, the way software localization is normally done. This also follows federal guidance to have vital machine-translated content reviewed by people: the catalog is data a native speaker can read and correct.
 
-- **One file per language** (`data/i18n/<code>.json`, 89 keys: 13 questions, 16 quick replies, 16 chips, 9 answer sentences, 10 plan phrases, 16 card labels, 8 crisis lines). English is the source; every file is machine-drafted and marked for native review in its `_meta`.
+- **One file per language** (`data/i18n/<code>.json`: questions, quick replies, chips, answer sentences, plan phrases, card labels and crisis lines). English is the source; every file is machine-drafted and marked for native review in its `_meta`.
 - **Checked in CI** (`tests/check_messages.jac`): every key present, identical `{placeholders}`, identical numbers (`$1,000`, `5`, `211`, `24/7`), identical bold markers, and a round trip — the language detector must read each catalog's own questions as that language. That check found three detector bugs (French and Italian read as Spanish, Bosnian read as Vietnamese through the shared letter đ).
 - **Plural-safe phrasing** where grammar needs it ("Найдено программ …: **3**"), so no plural rules are needed at runtime.
 - **Chips and quick replies** show the catalog label but send the English payload the engine parses, with the case language pinned. Tapping one continues the same case in the same language.
 - **Right-to-left scripts** get phone numbers wrapped in a left-to-right isolate, so "1-800-221-5689" is not reordered into "5689-221-800-1" in Arabic, Persian, Urdu or Pashto.
 - **Crisis lines** are composed too, and for 988 and the domestic-violence hotline they add "interpreters are free: say *Chinese (Mandarin)* when someone answers" — both lines interpret 200+ languages.
-- Languages without a catalog still get the old path: the answer in English at once, then the short strings and the full answer translated, with a retry button if the translator is slow.
+- **A draft has to survive being read back.** For the 18 languages added in December 2026, one model wrote the draft and another, shown only the draft, put it back into English. A safety line that came back with a different meaning was reworded and read again by a model that hadn't seen it, and a language that still had a wrong one was left out: Hausa read back "First, your health", and Kinyarwanda a clinic "that pays according to income". This catches gross mistakes. It is machines checking machines, not a native review.
 
-**Facts in the user's language.** Routing was multilingual, but income, household size, age, status and location were read with English and Spanish patterns only. A Chinese speaker who wrote "我住在休斯顿，每月收入1500美元，家里3个人" had the need routed and was then asked where they live. `engine/facts_i18n.jac` reads the same facts in 21 languages:
+**Facts in the user's language.** Routing was multilingual, but income, household size, age, status and location were read with English and Spanish patterns only. A Chinese speaker who wrote "我住在休斯顿，每月收入1500美元，家里3个人" had the need routed and was then asked where they live. `engine/facts_i18n.jac` reads the same facts beyond English and Spanish: income and household size in about half the routed languages, age and status in fewer.
 
 | Fact | How | Traps handled |
 |---|---|---|
@@ -67,15 +67,15 @@ A picker in the chat header lists all 111 languages by their own names, for when
 - **What the person asks for outweighs context:** "the shelter gave us a bed, now I need a doctor" routes to healthcare.
 - **Generic "home" words are weak evidence** (घर, வீடு, بيت, bahay, ile, wasi), so "no food at home" stays food.
 
-**Why a catalog, a translation model *and* an LLM.** A reviewed catalog is instant and exact but only covers fixed sentences; dedicated translation models are more faithful than chat models, but none covers the whole population:
+**What the hosted models are for.** One thing: an optional two- or three-sentence summary under an English answer. Three have been retired under us (Mistral-Nemotron, then gpt-oss-20b on 2026-11-18 and Gemma 4 on 2026-11-24), so none is allowed to carry anything a person needs. Tested on 2026-12-31 with made-up cases, thinking switched off (with it on they took 5 to 12 s and often returned nothing):
 
-| Model | Languages | Role here |
+| Model | Role here | Median, slowest |
 |---|---|---|
-| Message catalog (data/i18n) | 51 | First choice: no model at all, instant, reviewable |
-| NVIDIA Riva Translate 4B Instruct v2 (NIM) | English + 36 | Where a language has no catalog yet (all 36 now do); measured 8–10 s per segment on the free tier |
-| Gemma 4 31B (NIM) | pre-trained on 140+ | The long tail: short strings, full-answer translation and summaries; second in the English summary chain |
-| Meta NLLB-200 | 202 | Not used: CC-BY-NC (non-commercial), not on NIM, and trained on no Mayan languages |
-| gpt-oss-20b (NIM) | mostly English | English summaries (first choice); last-resort translation fallback. Replaced Mistral-Nemotron, which NVIDIA retired (410) |
+| Message catalog (data/i18n) | The whole answer in 69 languages, and in English for the rest. No model | none |
+| Nemotron 3.5 Super VL 120B, 3 Ultra 550B, 3 Nano Omni 30B, 3.5 Lightning 30B (NVIDIA) | The summary, in this order. All four got 11 of 11 summaries through the guards | 0.9 to 1.2 s, 4.3 s |
+| gpt-oss-20b on Groq | The summary, first, when an operator sets `GROQ_API_KEY`. Not run here | not measured |
+
+Reading the output by hand mattered more than the automatic score. A model that passed all 28 checks told a Tagalog speaker to call an agency in the Philippines, a Korean summary said immigration status isn't important, and with no program to offer all four invented an "Emergency Assistance Program". So summaries are English only, need a first step from the engine, and are dropped unless they name it. The largest of them, asked to put our lines in the smaller languages back into English, got about a fifth of the words right in Oromo and a third in Hausa and Kinyarwanda, which is why none of them translates either. Meta's NLLB-200 covers 202 languages but is licensed for non-commercial use only (CC-BY-NC).
 
 **Interpreter rights.** The March 2025 order naming English the official language (EO 14224) revoked the older federal language-access order (EO 13166), but not the laws:
 - Title VI of the Civil Rights Act, with *Lau v. Nichols*, bars national-origin discrimination, including language, in federally funded programs.
@@ -127,19 +127,33 @@ flowchart TD
 | Poverty guideline | $15,960 + $5,680 per person (AK $19,950 + $7,100 · HI $18,360 + $6,530) | HHS 2026 poverty guidelines, Federal Register 2026-01-15 |
 | Area median income | U.S. median family income $106,800; size factors 70/80/90/100/108/116/124/132% | HUD FY2026 Section 8 income limits (effective 2026-05-01) |
 | Program limits | SNAP 130% · WIC 185% · school meals 130/185% · CSFP 150% · LIHEAP 150% · Medicaid expansion 138% · LSC legal aid 125% · Section 8 50% AMI · public housing 80% AMI | program rules; locally set limits labelled "typical" |
-| Medicaid expansion | Not expanded: AL FL GA KS MS SC TN TX WI WY (WI covers adults to 100%). In those states childless adults are blocked, with the reason: Marketplace subsidies start at 100% of poverty, so below that a health center is the fallback | KFF, Status of State Medicaid Expansion Decisions |
+| Medicaid expansion | Not expanded: AL FL GA KS MS SC TN TX WI WY (WI covers adults to 100%). In those states childless adults are blocked, with the reason: Marketplace subsidies start at 100% of poverty, so below that a health center is the fallback. Georgia is the exception: Pathways covers adults 19–64 to 100% with 80 hours a month or an exemption, so the card says "needs info" and names it | KFF, Status of State Medicaid Expansion Decisions; CMS renewal letter to Georgia, 2026-12-21 |
+| Medicaid at 65 and over, or with a disability | Each state's own line, 60% (Alaska) to 138% (California, New York) of poverty for one person, and whether medical bills can bring someone under it. With a disability and under 65, expansion states use 138% | MACPAC MACStats, Exhibit 37 (December 2026) |
+| Marketplace savings | 100% to 400% of poverty. Under 100% the card says where savings start and is not a match | 26 CFR 1.36B-2(b)(1) |
+| EITC | A yes up to $51,593 with children and $19,540 without; a question between that and the highest limit ($70,244 and $26,820, filing jointly), because the number of children and the filing status aren't known; a no above it. $0 or benefits alone is a question too: it takes income from work | IRS Rev. Proc. 2025-32 |
+| Limits set locally ("typical") | A little over stays "possible"; more than twice over is a no | the program's own rules |
 | Immigrant eligibility | SNAP: citizens, green-card holders, Cuban/Haitian entrants, COFA citizens (refugees, asylees and parolees out since 2025-07-04). Medicaid/CHIP: the same from 2026-10-01; the card warns before that date and flips after it | P.L. 119-21 §10108, §71109; USDA/FNS memo 2025-12-09 |
-| SNAP estimate | max allotment − 30% of net income (20% deduction on earnings only, not Social Security or pensions; standard deduction). The gross limit is the state's, 130% to 200% of poverty (broad-based categorical eligibility); under it most states drop the net test, six keep it; over it only a household with someone 60+ or disabled can qualify, and the card says so instead of "possible". State minimums: NJ $95, DC $30, MD $40 at 62+. FY2027 from 2026-10-01: max $1,023 for 4, minimum $25 | USDA SNAP FY2027 COLA memo (2026-08-21); USDA BBCE state chart (June 2026) |
-| Work rules (notes, not scored) | SNAP: adults 18–64 without a child under 14 get 3 months in 3 years unless working 80 h/month or exempt. Medicaid expansion adults 19–64: 80 h/month of work, school or volunteering from 2027-01-01 at the latest | P.L. 119-21 §10102, §71119 |
+| SNAP estimate | max allotment − 30% of net income (20% deduction on earnings only, not Social Security or pensions; standard deduction). The gross limit is the state's, 130% to 200% of poverty (broad-based categorical eligibility); under it most states drop the net test and don't count savings (five keep the net test; Arkansas, Louisiana, Nebraska and Texas limit savings); over it only a household with someone 60+ or disabled can qualify, and the card says so instead of "possible". State minimums: NJ $95, DC $30, MD $40 at 62+. FY2027 from 2026-10-01: max $1,023 for 4, minimum $25 | USDA SNAP FY2027 COLA memo (2026-08-21); USDA BBCE state chart (updated 2026-11-18) |
+| Work rules (notes, not scored) | SNAP: adults 18–64 without a child under 14 get 3 months in 3 years unless working 80 h/month or exempt. Medicaid expansion adults 19–64: 80 h/month of work, school or volunteering, by state. A parent is told what changes once the youngest child is 14. 31 states, counting D.C., won't end coverage over it before 2027-07-01, and the note says that first; Alaska starts 2027-07-01; the other expansion states enforce it from 2027-01-01 or earlier | P.L. 119-21 §10102, §71119; KFF state data, 2026-12-21 |
 | Seasonal | Summer Food Service Program runs June–August | USDA SFSP |
 
-Unknown household size? The limit is shown for one person with the per-person increment. A household that might qualify gets "needs info", not a no.
+Unknown household size? The limit is shown for one person with the per-person increment. A household that might qualify gets "needs info", not a no. An income over the line for eight people is a no that names the household size it would take.
+
+"I have no money", with no lost job, tax question or disability named, fits none of the cash programs, which are each for one situation. The engine then ranks food help as a second need and asks about a disability, then children, since those open SSI, SSDI and TANF.
+
+**What comes first.** Programs rank by score, capacity and value, and the plan takes its steps from that list. A few rules sit on top, each from a wrong first step someone would have been sent to:
+- A legal problem starts at its own office. An eviction starts at the legal aid directory, not at an online service that answers in a few days or at a job center.
+- Tenant legal help is listed for any problem with a landlord, such as a kept deposit or harassment. A housing need with such a problem is planned as a legal one, unless the message is about rent or a bill.
+- A program with a rule the person doesn't meet ranks a tenth lower, unless they asked for it by name.
+- The National Runaway Safeline is for a young person, someone who ran away or was thrown out, and someone with nowhere to sleep tonight. It no longer appears for a light bill or an eviction.
+- A step with a phone number comes before a directory.
+- "No" to the question about children also rules out cash aid for families. "I don't know" doesn't.
 
 **Known gaps:**
 - Area median income is HUD's local figure for 106 cities and a labeled national estimate elsewhere.
-- The SNAP estimate leaves out the shelter, medical and dependent-care deductions and states' broader limits (up to 200% of poverty), so it's a floor for most households.
+- The SNAP estimate leaves out the shelter, medical and dependent-care deductions, so it's a floor for most households.
 - Work rules are shown as notes, not scored: the engine doesn't ask about hours worked.
-- `tests/check_policy.jac` pins the dated rules and state limits to the published figures (69 checks).
+- `tests/check_policy.jac` pins the dated rules and state limits to the published figures.
 
 **Checked against PolicyEngine US.** [PolicyEngine US](https://github.com/PolicyEngine/policyengine-us) is an independent, open-source microsimulation of benefit rules. `tools/oracle_policyengine.py` runs the same 384 households through both (12 states spanning the 130–200% limits; 1, 2 and 4 people; 0–205% of poverty; working adults and seniors on Social Security) for October 2026:
 

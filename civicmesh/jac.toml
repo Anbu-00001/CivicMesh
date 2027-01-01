@@ -21,14 +21,13 @@ typescript = "5.9.3"
 "@types/react-dom" = "18.3.7"
 
 [plugins.byllm.model]
-default_model = "nvidia_nim/openai/gpt-oss-20b"
+# Only a bare `by llm()` would use this section, and the app has none: its
+# models are listed in data/models.json (cmguard/models.py). A test keeps this
+# one on that list, so nothing here can name a retired model again.
+default_model = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
 temperature = 0.2
 
-# Featherless.AI fallback. Featherless gives us flat-rate access to 30k+
-# open-source models under a single API key, so if NVIDIA NIM rate-limits
-# or drops, byllm transparently retries against meta-llama/Llama-3.1-8B
-# on Featherless. Set FEATHERLESS_API_KEY in .env to enable. JacHacks
-# "Best Use of Featherless.AI" sponsor prize incentivized the integration.
+# Same: the last resort of a bare `by llm()`, with FEATHERLESS_API_KEY set.
 [[plugins.byllm.fallback_models]]
 model = "featherless_ai/meta-llama/Llama-3.1-8B-Instruct"
 temperature = 0.2
@@ -36,8 +35,8 @@ temperature = 0.2
 [plugins.byllm.fallback]
 strategy = "fallback"
 # Defaults for any ModelPool that doesn't set its own. The app's pools in
-# llm/stubs.jac override these (num_retries=0, 5–8 s timeouts, SDK retries
-# off), and the routing call also runs under a 3.5 s walker deadline.
+# llm/stubs.jac override these (num_retries=0, 5 and 10 s timeouts, SDK
+# retries off), and the routing call also runs under a 3.5 s walker deadline.
 num_retries = 1
 timeout = 25.0
 

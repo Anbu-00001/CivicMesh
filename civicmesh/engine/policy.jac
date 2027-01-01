@@ -10,7 +10,8 @@ their effective dates and sources, so every explanation can cite them:
   "$24,000/yr is under 130% of the 2026 poverty line for a household of 3
    ($35,516) — HHS 2026 poverty guidelines"
 
-Sources (checked 2026-09-29):
+Sources (checked 2026-09-29; the Medicaid work rule, Social Security and
+Medicare Savings figures 2026-12-31):
   * USDA SNAP FY2027 cost-of-living adjustments, memo of 2026-08-21
     (effective 2026-10-01): max allotments, standard deductions, minimum
     benefit. The FY2026 figures stay in force before that date.
@@ -19,7 +20,12 @@ Sources (checked 2026-09-29):
     volunteer or train 80 hours a month or are exempt.
   * P.L. 119-21 §71119 (Medicaid): expansion adults 19–64 must show 80 hours
     a month of work, school or volunteering (or $580/month in earnings) from
-    January 1, 2027 at the latest, unless exempt.
+    January 1, 2027, unless exempt. A state may hold off denying or ending
+    coverage over it for applications and renewals through June 30, 2027 (CMS
+    letter SMD 26-006, 2026-11-13). Each state's choice: the data behind KFF's
+    map, updated 2026-12-21.
+  * SSA notice of 2026-10-26 (91 FR 67380): 2027 SSI payments and SSDI earnings
+    limits. CMS bulletin of 2026-11-24: 2027 Medicare Savings savings limits.
   * HHS/ASPE 2026 poverty guidelines, Federal Register 2026-01-15:
     48 states + DC $15,960 + $5,680/person; AK $19,950 + $7,100; HI $18,360 + $6,530.
   * HUD FY2026 Section 8 income limits (effective 2026-05-01): U.S. median
@@ -44,15 +50,31 @@ import json;
 import math;
 import datetime;
 
-glob POLICY_VERSION: str = "2026-09-29";
+glob POLICY_VERSION: str = "2026-12-31";
 
-glob FPL_YEAR: int = 2026;
-glob FPL: dict = {
-    "default": [15960, 5680],
-    "AK": [19950, 7100],
-    "HI": [18360, 6530]
-};
-glob FPL_SOURCE: str = "HHS 2026 poverty guidelines";
+# HHS publishes new guidelines every January. To update, add the new year as one
+# row at the top, with the date HHS gives: every limit, label, source line and
+# Medicare Savings figure is worked out from the row in force.
+glob FPL_YEARS: list = [
+    {"year": 2026, "from": "2026-01-15", "default": [15960, 5680], "AK": [19950, 7100], "HI": [18360, 6530]}
+];
+# These change over on a fixed day instead: SNAP each October 1 (7 CFR
+# 273.9(a)(3)), school meals each July 1 (USDA notice, 2026-04-09), Marketplace
+# savings when open enrollment starts on November 1 (26 CFR 1.36B-1(h)).
+glob FPL_STARTS: dict = {"snap-rule": "10-01", "nslp-rule": "07-01", "aca-rule": "11-01"};
+
+# Social Security changes these every January 1: the top SSI payment for one
+# person and a couple, and the monthly earnings that usually rule out SSDI, the
+# second figure for blind people.
+glob SSA_YEARS: list = [
+    {"from": "2027-01-01", "ssi": [1029, 1544], "sga": [1770, 2950]},
+    {"from": "2026-01-01", "ssi": [994, 1491], "sga": [1690, 2830]}
+];
+# Savings limits for the Medicare Savings Programs, one person and a couple.
+glob MSP_SAVINGS: list = [
+    {"from": "2027-01-01", "limit": [10320, 15470]},
+    {"from": "2026-01-01", "limit": [9950, 14910]}
+];
 
 glob HUD_MFI: int = 106800;
 glob HUD_SIZE_ADJ: list = [0.70, 0.80, 0.90, 1.00, 1.08, 1.16, 1.24, 1.32];
@@ -104,6 +126,28 @@ glob MEDICAID_NOT_EXPANDED: list = ["AL", "FL", "GA", "KS", "MS", "SC", "TN", "T
 # Exhibit 36, 2025). A single "under 40%" figure was wrong both ways (Texas
 # 15%, Tennessee 105%; found by tools/oracle_programs.py).
 glob MEDICAID_PARENT_PCT: dict = {"AL": 18, "FL": 26, "GA": 29, "KS": 38, "MS": 21, "SC": 67, "TN": 105, "TX": 15, "WI": 100, "WY": 43};
+# Medicaid at 65 and over, % of poverty for one person: the highest of a state's
+# SSI or 209(b) level, its poverty-level option and its medically needy level
+# (MACPAC MACStats, Exhibit 37, December 2026). States that don't count some
+# income reach a little higher. Arizona is one, left at 75 as MACPAC lists it.
+# One flat "100%" was too high in 31 states and too low in three.
+glob MEDICAID_65_PCT: dict = {
+    "AL": 75, "AK": 60, "AZ": 75, "AR": 80, "CA": 138, "CO": 75, "CT": 64, "DE": 75, "DC": 100, "FL": 88, "GA": 75, "HI": 100, "ID": 77,
+    "IL": 100, "IN": 100, "IA": 75, "KS": 75, "KY": 75, "LA": 75, "ME": 100, "MD": 75, "MA": 100, "MI": 100, "MN": 100, "MS": 75,
+    "MO": 85, "MT": 75, "NE": 100, "NV": 75, "NH": 76, "NJ": 100, "NM": 75, "NY": 138, "NC": 100, "ND": 90, "OH": 75, "OK": 100,
+    "OR": 75, "PA": 100, "RI": 100, "SC": 100, "SD": 75, "TN": 75, "TX": 75, "UT": 100, "VT": 112, "VA": 80, "WA": 75, "WV": 75, "WI": 100, "WY": 75
+};
+# States where medical bills can bring someone 65+ or disabled under the line
+# (the "medically needy" column of the same exhibit).
+glob MEDICAID_SPEND_DOWN: list = [
+    "AR", "CA", "CT", "DC", "FL", "GA", "HI", "IL", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN",
+    "MO", "MT", "NE", "NH", "NJ", "NY", "NC", "ND", "PA", "RI", "UT", "VT", "VA", "WA", "WV", "WI"
+];
+# Georgia Pathways: adults 19-64 up to 95% of poverty, effectively 100%, not
+# otherwise eligible, under the federal work rule from January 1, 2027 to
+# December 31, 2031 (CMS renewal letter, December 21, 2026).
+glob MEDICAID_65_SOURCE: str = "MACPAC, MACStats Exhibit 37 (December 2026)";
+glob GA_PATHWAYS_SOURCE: str = "CMS, Georgia Pathways to Coverage renewal, December 21, 2026";
 # Children's coverage through Medicaid or CHIP, whichever reaches higher, % of
 # poverty incl. the 5% disregard (CMS/MACPAC eligibility levels as compiled in
 # PolicyEngine US 2.68; spot-checked against KFF). The one national 255%
@@ -147,31 +191,46 @@ glob STATE_NAMES: dict = {
     "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming", "GU": "Guam", "VI": "the U.S. Virgin Islands"
 };
 
-# SNAP gross-income limit by state, % of poverty (USDA FNS "Broad-Based
-# Categorical Eligibility" chart, last updated June 2026). A household under
-# its state's limit is categorically eligible: no net-income or asset test.
-# States not listed (KS MO MS SD TN UT WY) use the federal 130% test. New York
+# SNAP gross-income limit by state, % of poverty (USDA's "Broad-Based
+# Categorical Eligibility" chart, updated November 18, 2026). A household under
+# its state's limit is categorically eligible: no net-income test, and no limit
+# on savings outside SNAP_SAVINGS. States not listed (ID IN KS MO MS SD TN UT
+# WY) use the federal tests; Idaho and Indiana left the chart in 2026. New York
 # depends on the household (200% with dependent-care costs, 150% with
 # earnings, else 130%); Arkansas is 165% only for elderly/disabled households.
 glob SNAP_BBCE: dict = {
     "AL": 130, "AK": 200, "AZ": 200, "AR": 130, "CA": 200, "CO": 200, "CT": 200, "DE": 200, "DC": 200,
-    "FL": 200, "GA": 130, "GU": 165, "HI": 200, "ID": 130, "IL": 165, "IN": 130, "IA": 160, "KY": 200,
+    "FL": 200, "GA": 130, "GU": 165, "HI": 200, "IL": 165, "IA": 160, "KY": 200,
     "LA": 200, "ME": 200, "MD": 200, "MA": 200, "MI": 200, "MN": 200, "MT": 200, "NE": 165, "NV": 200,
     "NH": 200, "NJ": 185, "NM": 200, "NY": 150, "NC": 200, "ND": 200, "OH": 130, "OK": 130, "OR": 200,
-    "PA": 200, "RI": 185, "SC": 130, "TX": 165, "VT": 185, "VI": 175, "VA": 200, "WA": 200, "WV": 200,
+    "PA": 200, "RI": 185, "SC": 130, "TX": 165, "VT": 185, "VI": 200, "VA": 200, "WA": 200, "WV": 200,
     "WI": 200
 };
-glob SNAP_BBCE_SOURCE: str = "USDA FNS broad-based categorical eligibility chart (June 2026)";
+glob SNAP_BBCE_SOURCE: str = "USDA broad-based categorical eligibility chart (November 18, 2026)";
+# The states on the chart that still limit savings. Nebraska counts liquid
+# assets, Texas leaves out most of one vehicle, Arkansas's limit is for twelve
+# months, and Louisiana uses the federal limits (in SNAP_YEARS).
+glob SNAP_SAVINGS: dict = {"AR": "$5,500", "NE": "$25,000", "TX": "$5,000", "LA": ""};
 # States whose categorical-eligibility program keeps the net-income test
 # (California: LA County CalFresh manual, MCE 200/130; the others as compiled
 # from state manuals in PolicyEngine US). The second list is for households
 # with someone elderly or disabled. Found by tools/oracle_policyengine.py.
-glob SNAP_BBCE_NET_TEST: list = ["CA", "HI", "IN", "LA", "ND", "RI"];
-glob SNAP_BBCE_NET_TEST_ED: list = ["AL", "CA", "HI", "ID", "IN", "LA", "MN", "ND", "NE", "OK", "RI"];
+glob SNAP_BBCE_NET_TEST: list = ["CA", "HI", "LA", "ND", "RI"];
+glob SNAP_BBCE_NET_TEST_ED: list = ["AL", "CA", "HI", "LA", "MN", "ND", "NE", "OK", "RI"];
 # State-funded minimum benefits: New Jersey $95 for every SNAP household,
 # D.C. $30; Maryland $40 when someone is 62 or older.
 glob SNAP_STATE_MIN: dict = {"NJ": 95, "DC": 30};
 glob SNAP_MD_SENIOR_MIN: int = 40;
+
+"""The savings that rule a household out of SNAP in this state, as words for a
+sentence; "" where savings don't count."""
+def snap_savings(state: str) -> str {
+    if state in SNAP_BBCE and state not in SNAP_SAVINGS {
+        return "";
+    }
+    (most, older) = snap_year()["savings"];
+    return "savings over " + (str(SNAP_SAVINGS.get(state, "")) or f"${most:,} (${older:,} with someone 60 or older or disabled)") + " can rule you out";
+}
 
 """SNAP gross-income limit (% of poverty) for this household's state, and a
 sentence saying where it comes from. Unknown state: the federal 130%."""
@@ -185,14 +244,19 @@ def snap_gross_pct(profile: dict) -> tuple {
     pct = int(SNAP_BBCE.get(state, 130));
     if state == "AR" and ("senior" in flags or "disabled" in flags) { pct = 165; }
     if state == "NY" and "unearned_income" in flags { pct = 130; }
+    savings = snap_savings(state);
     if state not in SNAP_BBCE {
-        return (130, name + " uses the federal 130% gross-income test");
+        return (130, name + " uses the federal 130% gross-income test, and " + savings);
     }
     if pct <= 130 {
-        return (130, name + " keeps the 130% gross-income test");
+        return (130, name + " keeps the 130% gross-income test" + (", and " + savings if savings else ""));
     }
     extra = " (200% with child- or dependent-care costs)" if state == "NY" else "";
-    after = "; the net-income test still applies" if state in SNAP_BBCE_NET_TEST else "; under it there's no net-income or asset test";
+    if state in SNAP_BBCE_NET_TEST {
+        after = "; the net-income test still applies" + (", and " + savings if savings else "");
+    } else {
+        after = "; under it there's no net-income " + ("test, but " + savings if savings else "or asset test");
+    }
     return (pct, name + " raises the gross-income limit to " + str(pct) + "% of poverty" + extra + after);
 }
 
@@ -225,10 +289,10 @@ glob PROGRAMS: dict = {
     "fridge-rule":           {"income": {"basis": "none"}, "status": ""},
     "csfp-rule":             {"income": {"basis": "fpl", "pct": 150}, "status": ""},
     # Medicare Savings Programs: QMB to 100% of poverty, SLMB to 120%, QI to
-    # 135%, each plus a $20 disregard, for one person or a couple (medicare.gov,
-    # 2026 table: $1,350 / $1,616 / $1,816 a month for one; savings $9,950 / $14,910).
+    # 135%, each plus a $20 disregard, for one person or a couple (medicare.gov).
+    # A {name} in a note is a yearly figure, filled in by yearly_figures().
     # Extra Help: under 150% of poverty, family size counted (SSA). Audit 2026-11-06, D9.
-    "msp-rule":              {"income": {"basis": "fpl", "pct": 135, "max_household": 2, "note": "QMB covers up to 100% of poverty, SLMB up to 120% and QI up to 135%: in 2026 about $1,350, $1,616 and $1,816 a month for one person, with a savings limit of $9,950 ($14,910 for a couple). Some states go higher or don't count savings"}, "status": ""},
+    "msp-rule":              {"income": {"basis": "fpl", "pct": 135, "max_household": 2, "note": "QMB covers up to 100% of poverty, SLMB up to 120% and QI up to 135%: about {qmb}, {slmb} and {qi} a month for one person by the {fpl_year} guidelines, with a {msp_year} savings limit of {msp_one} ({msp_couple} for a couple). Some states go higher or don't count savings"}, "status": ""},
     "extra-help-rule":       {"income": {"basis": "fpl", "pct": 150, "note": "under 150% of poverty, with a savings limit too; people on Medicaid, SSI or a Medicare Savings Program get it automatically"}, "status": ""},
     # 47 CFR 54.409: 135% of poverty, or on SNAP, Medicaid, SSI, federal housing aid or the Veterans Pension.
     "lifeline-rule":         {"income": {"basis": "fpl", "pct": 135, "note": "or you qualify by being on SNAP, Medicaid, SSI, federal housing aid or the Veterans Pension"}, "status": ""},
@@ -257,12 +321,12 @@ glob PROGRAMS: dict = {
     "nche-rule":             {"income": {"basis": "none"}, "status": ""},
     "poison-rule":           {"income": {"basis": "none"}, "status": ""},
     "tanf-rule":             {"income": {"basis": "none", "varies": True, "far_over_pct": 150, "far_over_text": "In the latest federal survey (July 2023), no state let a family of three earn more than about 130% of poverty and still get cash aid", "note": "Each state sets its own limit and amount"}, "status": "tanf"},
-    "ssi-rule":              {"income": {"basis": "none", "varies": True, "note": "The 2026 payment is up to $994 a month for one person or $1,491 for a couple, and some income isn't counted; savings must be under $2,000 or $3,000"}, "status": "ssi"},
-    "ssdi-rule":             {"income": {"basis": "none", "varies": True, "note": "It depends on your work history, and earning over $1,690 a month in 2026 ($2,830 if blind) usually rules it out"}, "status": ""},
+    "ssi-rule":              {"income": {"basis": "none", "varies": True, "note": "The {ssa_year} payment is up to {ssi_one} a month for one person or {ssi_couple} for a couple, and some income isn't counted; savings must be under $2,000 or $3,000"}, "status": "ssi"},
+    "ssdi-rule":             {"income": {"basis": "none", "varies": True, "note": "It depends on your work history, and earning over {sga} a month in {ssa_year} ({sga_blind} if blind) usually rules it out"}, "status": ""},
     "ccdf-rule":             {"income": {"basis": "none", "varies": True, "far_over_pct": 500, "far_over_text": "Federal child care aid stops at 85% of state median income, well under this income in every state", "note": "Each state sets its limit, up to 85% of state median income, and many have waiting lists"}, "status": "childcare"},
     "ui-rule":               {"income": {"basis": "none", "varies": True, "note": "It depends on your past wages and your state's rules"}, "status": "ui"},
     "eitc-rule":             {"income": {"basis": "eitc"}, "status": "ssn"},
-    "vita-rule":             {"income": {"basis": "none", "note": "generally for people making about $70,244 or less; sites can set their own limit"}, "status": ""},
+    "vita-rule":             {"income": {"basis": "flat", "limit": 70244, "label": "the usual limit for VITA sites", "source": "IRS, Free tax preparation", "note": "sites can set their own limit"}, "status": ""},
     "aca-rule":              {"income": {"basis": "fpl", "pct": 400, "note": "savings run from 100% to 400% of poverty; below 100% most people need Medicaid, and above 400% you can still buy a plan at full price"}, "status": "aca"},
     "expungement-rule":      {"income": {"basis": "fpl", "pct": 200, "typical": True, "note": "varies by clinic"}, "status": ""},
     "aba-fla-rule":          {"income": {"basis": "fpl", "pct": 250, "typical": True, "note": "each state sets the limit"}, "status": ""},
@@ -277,16 +341,58 @@ def policy_today -> str {
 
 glob SNAP_TIME_LIMIT_NOTE: str = "Time limit: adults 18–64 without a child under 14 at home may get SNAP for only 3 months in 3 years unless they work, volunteer or train 80 hours a month or are exempt, e.g. unable to work or pregnant (P.L. 119-21 §10102; the SNAP office decides exemptions)";
 
-"""Medicaid work-requirement note, effective-dated (P.L. 119-21 §71119)."""
-# Nebraska started its work rule on May 1, 2026 (KFF, Ballotpedia).
-glob MEDICAID_WORK_EARLY: dict = {"NE": "2026-05-01"};
+# The Medicaid work rule, state by state (KFF's map data, 2026-12-21). HOLD: the
+# state won't deny or end coverage over it for applications and renewals through
+# HOLD_UNTIL. NONE: no adults there who have to show hours (Tennessee's small
+# waiver group qualifies automatically). Every other state enforces it from its
+# start date. Alaska and Virginia have approved exemptions; Nebraska, Montana
+# and Iowa began early (KFF on Nebraska, the other two states' own pages).
+glob MEDICAID_WORK_HOLD: list = [
+    "AZ", "CA", "CO", "CT", "DE", "DC", "GA", "HI", "IL", "KY", "LA", "ME", "MD", "MA", "MI", "MN",
+    "NV", "NH", "NJ", "NM", "NY", "NC", "OH", "OR", "PA", "RI", "VT", "VA", "WA", "WV", "WI"
+];
+glob MEDICAID_WORK_HOLD_UNTIL: str = "2027-06-30";
+glob MEDICAID_WORK_NONE: list = ["AL", "FL", "KS", "MS", "SC", "TN", "TX", "WY"];
+glob MEDICAID_WORK_START: dict = {"NE": "2026-05-01", "MT": "2026-07-01", "IA": "2026-12-01", "VA": "2027-03-01", "AK": "2027-07-01"};
 
+"""2027-01-01 → January 1, 2027."""
+def _long_date(iso: str) -> str {
+    d = datetime.date.fromisoformat(iso);
+    return d.strftime("%B") + " " + str(d.day) + ", " + str(d.year);
+}
+
+"""Medicaid work-rule note for a state on the policy date (P.L. 119-21 §71119).
+Where coverage is safe for now, that comes first: "80 hours" alone could stop
+someone from applying."""
 def medicaid_work_note(state: str = "") -> str {
-    rule = "adults 19–64 covered through the expansion must show 80 hours a month of work, school or volunteering (or $580/month in earnings) unless exempt, e.g. parents of a child 13 or younger, pregnant or medically frail (P.L. 119-21 §71119)";
-    if policy_today() < str(MEDICAID_WORK_EARLY.get(state, MEDICAID_WORK_DATE)) {
-        return "From January 1, 2027 at the latest, " + rule + "; some states start earlier";
+    if state in MEDICAID_WORK_NONE { return ""; }
+    today = policy_today();
+    start = str(MEDICAID_WORK_START.get(state, MEDICAID_WORK_DATE));
+    rule = ("From " + _long_date(start) + ", adults" if today < start else "Adults") + " 19–64 covered through the expansion have to show 80 hours a month of work, school or volunteering (or $580 a month in earnings) unless exempt, e.g. parents of a child 13 or younger, pregnant or medically frail (P.L. 119-21 §71119)";
+    if today > MEDICAID_WORK_HOLD_UNTIL { return rule; }
+    pause = " chosen not to deny or end coverage over the new work rule for applications and renewals through " + _long_date(MEDICAID_WORK_HOLD_UNTIL) + " (KFF, December 21, 2026)";
+    if state in MEDICAID_WORK_HOLD {
+        place = str(STATE_NAMES.get(state, state));
+        return place[0].upper() + place[1:] + " has" + pause + ", so still apply, and answer any letter that asks about it. " + rule;
     }
-    return rule[0].upper() + rule[1:];
+    if not state { return "Most states have" + pause + "; tell me your state to check yours. " + rule; }
+    return rule;
+}
+
+"""65 or over, or "I'm a senior" with no age: most people who say so are 65+."""
+def medicaid_by_age(profile: dict) -> bool {
+    age = int(profile.get("age", 0) or 0);
+    return age >= 65 or (age <= 0 and "senior" in list(profile.get("flags", [])));
+}
+
+"""A parent the work rules can still reach: P.L. 119-21 exempts parents only
+while a child is under 14, and the engine isn't told the ages. So the note is a
+condition ("if your youngest child is 14 or older"), never this parent's limit."""
+def _work_rule_from_14(profile: dict, lo: int) -> bool {
+    flags = list(profile.get("flags", []));
+    if "children" not in flags or "pregnant" in flags or "disabled" in flags { return False; }
+    age = int(profile.get("age", 0) or 0);
+    return (lo <= age and age <= 64) if age > 0 else "senior" not in flags;
 }
 
 """Whether a work rule's note should be shown: an adult of working age with
@@ -305,11 +411,44 @@ def _work_rule_applies(profile: dict, lo: int) -> bool {
     return "senior" not in flags;
 }
 
+"""The newest row whose "from" date has come. Rows run newest first."""
+def in_force(rows: list) -> dict {
+    today = policy_today();
+    for y in rows {
+        if today >= str(y["from"]) { return y; }
+    }
+    return rows[-1];
+}
+
+"""The poverty guidelines a program uses on the policy date."""
+def fpl_row(rule_id: str = "") -> dict {
+    day = FPL_STARTS.get(rule_id);
+    return in_force([dict(y, **{"from": str(y["year"]) + "-" + str(day)}) for y in FPL_YEARS] if day else FPL_YEARS);
+}
+
 """HHS poverty guideline for a household size and state."""
-def fpl_annual(household: int, state: str = "") -> int {
-    row = FPL.get(str(state or "").upper(), FPL["default"]);
+def fpl_annual(household: int, state: str = "", rule_id: str = "") -> int {
+    tab = fpl_row(rule_id);
+    row = tab.get(str(state or "").upper(), tab["default"]);
     n = max(1, int(household));
     return int(row[0]) + int(row[1]) * (n - 1);
+}
+
+"""The yearly dollar figures the program notes quote, for the policy date."""
+def yearly_figures(state: str = "") -> dict {
+    ssa = in_force(SSA_YEARS);
+    sav = in_force(MSP_SAVINGS);
+    line = fpl_annual(1, state, "msp-rule");
+    out = {
+        "fpl_year": str(fpl_row("msp-rule")["year"]), "ssa_year": str(ssa["from"])[:4], "msp_year": str(sav["from"])[:4]
+    };
+    # Monthly, rounded up, plus the $20 that isn't counted.
+    for (k, pct) in [("qmb", 100), ("slmb", 120), ("qi", 135)] { out[k] = f"${int(math.ceil(line * pct / 1200)) + 20:,}"; }
+    for (k, n) in [
+        ("ssi_one", ssa["ssi"][0]), ("ssi_couple", ssa["ssi"][1]), ("sga", ssa["sga"][0]), ("sga_blind", ssa["sga"][1]),
+        ("msp_one", sav["limit"][0]), ("msp_couple", sav["limit"][1])
+    ] { out[k] = f"${int(n):,}"; }
+    return out;
 }
 
 """HUD income limit at `pct` of median for a household size (national median; rounded up to $50)."""
@@ -338,6 +477,8 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
     inc = pol["income"];
     basis = str(inc.get("basis", "none"));
     state = str(profile.get("state", "") or "").upper();
+    note = str(inc.get("note", ""));
+    if "{" in note { note = note.format(**yearly_figures(state)); }
     # Former foster youth: Medicaid to 26 at any income, from the state that
     # had them in foster care at 18 (42 CFR 435.150; audit 2026-11-06, D7).
     if str(rule_id) == "medicaid-rule" and "former_foster" in list(profile.get("flags", [])) and int(profile.get("age", 0) or 0) < 26 {
@@ -352,19 +493,28 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
             hh_far = int(profile.get("household_size", 0) or 0);
             if hh_far <= 0 { hh_far = 3 if "children" in list(profile.get("flags", [])) else 1; }
             if income > fpl_annual(hh_far, state) * float(inc["far_over_pct"]) / 100.0 {
-                return {"none": True, "varies": True, "note": str(inc.get("note", "")), "far_over": str(inc["far_over_text"])};
+                return {"none": True, "varies": True, "note": note, "far_over": str(inc["far_over_text"])};
             }
         }
-        return {"none": True, "note": str(inc.get("note", "")), "varies": bool(inc.get("varies", False))};
+        return {"none": True, "note": note, "varies": bool(inc.get("varies", False))};
     }
     if basis == "eitc" {
         kids = "children" in list(profile.get("flags", []));
+        # How many children and how they file aren't known: under `sure` every
+        # family qualifies, over `ceiling` (three children, filing jointly) none does.
         return {
+            "sure": 51593 if kids else 19540, "ceiling": 70244 if kids else 26820, "from_work": True,
             "limit": 62974 if kids else 19540,
             "label": "the 2026 limit for a single filer with " + ("three or more children" if kids else "no children"),
             "per_person": 0, "assumed_household": False, "typical": True, "blocked": "",
             "source": "IRS Rev. Proc. 2025-32",
             "note": ("$51,593 with one child and $58,629 with two; " if kids else "") + "about $7,270 higher for a married couple filing jointly, and you need income from work"
+        };
+    }
+    if basis == "flat" {
+        return {
+            "limit": int(inc["limit"]), "label": str(inc["label"]), "per_person": 0, "assumed_household": False,
+            "source": str(inc.get("source", "")), "note": note, "typical": True, "blocked": ""
         };
     }
     hh = int(profile.get("household_size", 0) or 0);
@@ -374,18 +524,23 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
     mh = int(inc.get("max_household", 0) or 0);
     if mh > 0 and n > mh { n = mh; }
     pct = float(inc.get("pct", 100));
-    note = str(inc.get("note", ""));
     typical = bool(inc.get("typical", False));
     # A pregnant woman counts as herself plus the expected child for Medicaid
-    # (42 CFR 435.603(b)) and for WIC (7 CFR 246.7(d)(2)(viii)).
-    pregnant = "pregnant" in list(profile.get("flags", [])) and str(rule_id) in ["medicaid-rule", "wic-rule"];
+    # (42 CFR 435.603(b)), for CHIP, which uses the same rule (42 CFR 457.315(a)),
+    # and for WIC (7 CFR 246.7(d)(2)(viii)).
+    pregnant = "pregnant" in list(profile.get("flags", [])) and str(rule_id) in ["medicaid-rule", "wic-rule", "chip-rule"];
     if pregnant { n = n + 1; }
     if str(rule_id) == "chip-rule" and state in CHILD_COVERAGE_PCT {
         pct = float(CHILD_COVERAGE_PCT[state]);
         note = str(STATE_NAMES.get(state, state)) + " covers children up to " + str(int(pct)) + "% of poverty through Medicaid or CHIP";
         typical = False;
     }
+    if str(rule_id) == "chip-rule" and pregnant {
+        # 435.603(b): for the rest of the family this is the state's choice.
+        note = note + "; for children you already have, each state decides whether the baby on the way counts";
+    }
     blocked = "";
+    floor = 0;
     who = "a household of " + str(n) + (" (counting the baby on the way)" if pregnant else "");
     if basis == "ami" {
         loc = local_ami(str(profile.get("city", "")), pct, n);
@@ -406,49 +561,78 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
             pct = float(PREGNANCY_MEDICAID_PCT.get(state, 200));
             typical = state not in PREGNANCY_MEDICAID_PCT;
             note = (str(STATE_NAMES.get(state, state)) + " covers pregnant women up to " + str(int(pct)) + "% of poverty through Medicaid; some states go higher through CHIP") if state in PREGNANCY_MEDICAID_PCT else "pregnancy limits are set by each state, from 138% to over 300% of poverty; 200% is typical — tell me your state";
-        } elif basis == "medicaid" and int(profile.get("age", 0) or 0) >= 65 {
-            # Over-65s aren't in the expansion group. Ohio and Texas use the SSI
-            # level, about 74% of poverty, and others go to 100% (MACPAC Exhibit 37).
-            pct = 100.0;
-            note = "People 65 and over aren't in the Medicaid expansion. Limits run from about 74% to 100% of poverty depending on the state, with a savings limit too. Ask about a Medicare Savings Program, which reaches higher incomes";
+        } elif basis == "medicaid" and medicaid_by_age(profile) {
+            # Over-65s aren't in the expansion group (MACPAC Exhibit 37).
+            pct = float(MEDICAID_65_PCT.get(state, 100));
+            note = (("In " + str(STATE_NAMES.get(state, state)) + " the limit at 65 and over is about " + str(int(pct)) + "% of poverty for one person") if state in MEDICAID_65_PCT else "People 65 and over aren't in the Medicaid expansion; limits run from about 60% to 138% of poverty depending on the state") + ". Some income isn't counted, and there is a savings limit too in most states";
+            if state in MEDICAID_SPEND_DOWN { note = note + ". If you're over, medical bills can bring you under the line"; }
+            note = note + ". Ask about a Medicare Savings Program too, which reaches higher incomes";
+            if state in MEDICAID_NOT_EXPANDED and "children" in list(profile.get("flags", [])) { pct = max(pct, float(MEDICAID_PARENT_PCT.get(state, 0))); }
+            # Couples have their own line, a little higher per person.
+            typical = state not in MEDICAID_65_PCT or n > 1;
         } elif basis == "medicaid" {
             flags = list(profile.get("flags", []));
+            age = int(profile.get("age", 0) or 0);
             has_kids = "children" in flags or "pregnant" in flags or n >= 2 and "family" in flags;
-            covered_group = "pregnant" in flags or "senior" in flags or "disabled" in flags;
-            if state in MEDICAID_NOT_EXPANDED and not covered_group {
-                sname = str(STATE_NAMES.get(state, state));
+            sname = str(STATE_NAMES.get(state, state));
+            if 0 < age and age < 19 {
+                pct = float(CHILD_COVERAGE_PCT.get(state, 255));
+                typical = state not in CHILD_COVERAGE_PCT;
+                note = (sname + " covers" if state in CHILD_COVERAGE_PCT else "States cover") + " children under 19 " + ("up to " + str(int(pct)) + "% of poverty" if state in CHILD_COVERAGE_PCT else "up to at least 133% of poverty, and most go past 200%,") + " through Medicaid or CHIP";
+            } elif state in MEDICAID_NOT_EXPANDED and "disabled" in flags {
+                # SSI-related Medicaid; Arkansas and Massachusetts, whose lines
+                # differ for a disability, both expanded and use 138%.
+                pct = float(MEDICAID_65_PCT.get(state, 75));
+                if has_kids { pct = max(pct, float(MEDICAID_PARENT_PCT.get(state, 0))); }
+                note = sname + " did not expand Medicaid. With a disability the limit is about " + str(int(pct)) + "% of poverty for one person; some income isn't counted, and there is a savings limit too in most states" + (". If you're over, medical bills can bring you under the line" if state in MEDICAID_SPEND_DOWN else "");
+                typical = n > 1;
+            } elif state == "GA" {
+                pct = 100.0;
+                note = "Georgia did not expand Medicaid" + (": parents qualify up to 29% of poverty" if has_kids else "") + ". Georgia Pathways covers adults 19–64 up to 100% of poverty who show 80 hours a month of work, school or volunteering, or are exempt" + (", and children usually qualify through Medicaid or CHIP" if has_kids else "");
+            } elif state in MEDICAID_NOT_EXPANDED {
                 if state == "WI" {
                     pct = 100.0;
                     note = "Wisconsin covers adults up to 100% of poverty without the ACA expansion";
                 } elif has_kids {
                     pct = float(MEDICAID_PARENT_PCT.get(state, 40));
-                    note = sname + " did not expand Medicaid: parents qualify up to " + str(int(pct)) + "% of poverty" + (" (Georgia Pathways reaches 100% with 80 hours a month of work)" if state == "GA" else "") + ", and children usually qualify through Medicaid or CHIP";
+                    note = sname + " did not expand Medicaid: parents qualify up to " + str(int(pct)) + "% of poverty, and children usually qualify through Medicaid or CHIP";
                 } else {
                     blocked = sname + " did not expand Medicaid, so adults without children, a disability or a pregnancy generally can't get it at any income. ACA Marketplace subsidies start at 100% of the poverty line; below that, a community health center (sliding-scale fees) is the fallback";
                     note = blocked;
                 }
             } else {
                 note = "ACA expansion adults; children and pregnant women qualify at higher incomes";
-                if _work_rule_applies(profile, 19) {
-                    note = note + ". " + medicaid_work_note(state);
+                work = medicaid_work_note(state) if _work_rule_applies(profile, 19) else "";
+                if work { note = note + ". " + work; }
+                elif _work_rule_from_14(profile, 19) {
+                    start = str(MEDICAID_WORK_START.get(state, MEDICAID_WORK_DATE));
+                    note = note + ". " + ("From " + _long_date(start) + ", if" if policy_today() < start else "If") + " your youngest child is 14 or older, the Medicaid work rule can apply to you too (P.L. 119-21 §71119)";
                 }
             }
         }
+        # Marketplace savings start at the poverty line itself (26 CFR 1.36B-2(b)(1)).
+        if str(rule_id) == "aca-rule" { floor = int(round(fpl_annual(n, state, "aca-rule"))); }
         if str(rule_id) == "snap-rule" {
             (spct, snote) = snap_gross_pct(profile);
             pct = float(spct);
             note = snote + "; a household with someone 60+ or disabled skips the gross test (the net test still applies)";
             if _work_rule_applies(profile, 18) {
                 note = note + ". " + SNAP_TIME_LIMIT_NOTE;
+            } elif _work_rule_from_14(profile, 18) {
+                note = note + ". If your youngest child is 14 or older, SNAP's time limit for adults can apply to you too (P.L. 119-21 §10102; the SNAP office decides exemptions)";
             }
         }
-        limit = int(round(fpl_annual(n, state) * pct / 100.0));
-        per = int(round(fpl_annual(n + 1, state) * pct / 100.0)) - limit;
-        label = str(int(pct)) + "% of the " + str(FPL_YEAR) + " poverty line for " + who;
-        source = FPL_SOURCE + (" (" + str(STATE_NAMES.get(state, state)) + " table)" if state in ["AK", "HI"] else "") + ("; " + SNAP_BBCE_SOURCE if str(rule_id) == "snap-rule" else "");
+        limit = int(round(fpl_annual(n, state, str(rule_id)) * pct / 100.0));
+        per = int(round(fpl_annual(n + 1, state, str(rule_id)) * pct / 100.0)) - limit;
+        year = str(fpl_row(str(rule_id))["year"]);
+        label = str(int(pct)) + "% of the " + year + " poverty line for " + who;
+        source = "HHS " + year + " poverty guidelines" + (" (" + str(STATE_NAMES.get(state, state)) + " table)" if state in ["AK", "HI"] else "") + ("; " + SNAP_BBCE_SOURCE if str(rule_id) == "snap-rule" else "");
         if basis == "medicaid" and pregnant { source = source + "; " + PREGNANCY_SOURCE; }
+        elif basis == "medicaid" and (medicaid_by_age(profile) or "With a disability" in note) { source = source + "; " + MEDICAID_65_SOURCE; }
+        elif basis == "medicaid" and "Georgia Pathways" in note { source = source + "; " + GA_PATHWAYS_SOURCE; }
     }
     return {
+        "floor": floor,
         "limit": limit, "label": label, "per_person": per, "assumed_household": assumed,
         "source": source, "note": note, "typical": typical, "blocked": blocked,
         "max_household": int(inc.get("max_household", 0) or 0)
@@ -628,6 +812,15 @@ def program_gates(rule_id: str, profile: dict) -> list {
             out.append({"status": "unmet", "detail": "Without a qualifying child, the EITC is for ages 25 to 64", "source": "IRS, Who qualifies for the EITC"});
         }
     }
+    # Georgia Pathways asks for hours the engine isn't told about, so the state
+    # decides. Parents under 29% of poverty don't need it.
+    if rule_id == "medicaid-rule" and state == "GA" and "disabled" not in flags and "pregnant" not in flags and not medicaid_by_age(profile) and not (0 < age and age < 19) {
+        inc_ga = int(profile.get("income_annual", -1));
+        n_ga = max(1, int(profile.get("household_size", 0) or 0));
+        if not ("children" in flags and 0 <= inc_ga and inc_ga <= fpl_annual(n_ga, "GA") * float(MEDICAID_PARENT_PCT["GA"]) / 100.0) {
+            out.append({"status": "unknown", "detail": "Through Georgia Pathways you show 80 hours a month of work, school or volunteering, or that you're exempt. The state decides", "source": GA_PATHWAYS_SOURCE});
+        }
+    }
     if rule_id == "tanf-rule" and "no_children" in flags and not has_kids {
         out.append({"status": "unmet", "detail": "TANF requires a child in the home, or a pregnancy", "source": "45 CFR 260"});
     }
@@ -766,14 +959,16 @@ def status_rule(rule_id: str, profile: dict) -> dict {
 
 """Short provenance line for the UI."""
 def policy_sources -> list {
-    return [FPL_SOURCE + " (effective Jan 15, 2026)", HUD_SOURCE + " (effective May 1, 2026)", "USDA SNAP " + str(snap_year()["fy"]) + " allotments (from " + str(snap_year()["from"]) + ")", "KFF state Medicaid expansion status (2026)", "P.L. 119-21 §10108 SNAP (Jul 4, 2025) · §71109 Medicaid/CHIP (Oct 1, 2026)"];
+    fpl = fpl_row();
+    return ["HHS " + str(fpl["year"]) + " poverty guidelines (from " + str(fpl["from"]) + ")", HUD_SOURCE + " (effective May 1, 2026)", "USDA SNAP " + str(snap_year()["fy"]) + " allotments (from " + str(snap_year()["from"]) + ")", "KFF state Medicaid expansion status (2026)", "P.L. 119-21 §10108 SNAP (Jul 4, 2025) · §71109 Medicaid/CHIP (Oct 1, 2026)"];
 }
 
 # ---------- SNAP benefit estimate ----------
 # USDA's cost-of-living adjustments take effect every October 1. Each year:
 # max allotment for 1–8 people + each extra person; standard deduction for
 # 1–2, 3, 4, 5, 6+ people; the minimum benefit for 1–2 person households;
-# the 18+ person cap (200% of the 4-person max over the 8-person max).
+# the 18+ person cap (200% of the 4-person max over the 8-person max); savings
+# allowed, and with someone 60 or older or disabled (USDA's asset limits).
 # FY2027: USDA memo of 2026-08-21. FY2026 kept so earlier dates reproduce.
 # Alaska is the urban column.
 glob SNAP_YEARS: list = [
@@ -790,7 +985,8 @@ glob SNAP_YEARS: list = [
             "HI": [306, 306, 306, 306, 309, 354]
         },
         "min": {"default": 25, "AK": 31, "HI": 40},
-        "cap18": {"default": 3887, "AK": 4965, "HI": 6289}
+        "cap18": {"default": 3887, "AK": 4965, "HI": 6289},
+        "savings": [3000, 4750]
     },
     {
         "fy": "FY2026", "from": "2025-10-01",
@@ -805,17 +1001,14 @@ glob SNAP_YEARS: list = [
             "HI": [295, 295, 295, 295, 300, 344]
         },
         "min": {"default": 24, "AK": 31, "HI": 40},
-        "cap18": {}
+        "cap18": {},
+        "savings": [3000, 4500]
     }
 ];
 
 """The SNAP parameter year in force on the policy date."""
 def snap_year -> dict {
-    today = policy_today();
-    for y in SNAP_YEARS {
-        if today >= str(y["from"]) { return y; }
-    }
-    return SNAP_YEARS[-1];
+    return in_force(SNAP_YEARS);
 }
 
 """Estimated monthly SNAP benefit: max allotment − 30% of net income.
@@ -845,11 +1038,11 @@ def snap_estimate(profile: dict) -> dict {
     # Under the state's limit a household is categorically eligible (broad-
     # based categorical eligibility): no net test. Over it, only an elderly
     # or disabled household can still qualify, through the net test.
-    categorical = state in SNAP_BBCE and gross <= fpl_annual(n, state) * gpct / 100.0 / 12.0;
+    categorical = state in SNAP_BBCE and gross <= fpl_annual(n, state, "snap-rule") * gpct / 100.0 / 12.0;
     if state in (SNAP_BBCE_NET_TEST_ED if elderly_disabled else SNAP_BBCE_NET_TEST) {
         categorical = False;
     }
-    if gross > fpl_annual(n, state) * max(1.30, gpct / 100.0) / 12.0 and not elderly_disabled {
+    if gross > fpl_annual(n, state, "snap-rule") * max(1.30, gpct / 100.0) / 12.0 and not elderly_disabled {
         return {};
     }
     y = snap_year();
@@ -863,7 +1056,7 @@ def snap_estimate(profile: dict) -> dict {
     }
     sd = int(list(y["std"][region])[min(n, 6) - 1]);
     net = max(0.0, gross * (0.8 if earned else 1.0) - sd);
-    if net > fpl_annual(n, state) / 12.0 and not categorical {
+    if net > fpl_annual(n, state, "snap-rule") / 12.0 and not categorical {
         return {};
     }
     ben = int(round(maxa - 0.3 * net));

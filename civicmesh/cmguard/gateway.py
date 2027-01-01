@@ -38,7 +38,7 @@ from pathlib import Path
 
 import httpx
 
-from cmguard import telemetry
+from cmguard import models, telemetry
 from cmguard.clientip import client_ip
 from cmguard.config import GatewayConfig
 from cmguard.limits import InflightCounter, TokenBuckets
@@ -163,6 +163,11 @@ def classify(method: str, path: str):
     segments = path.split("/")
     if "\\" in path or "." in segments or ".." in segments or "" in segments[1:-1]:
         return "blocked", None
+    # The path was decoded once before it got here, and the server behind decodes
+    # it again: "/graph%252Fdata" passed as a static file and arrived as
+    # "/graph/data". No page has a %, # or ? in its own path.
+    if not path.startswith("/") or any(c in path for c in "%#?") or not path.isprintable():
+        return "blocked", None
     if path.startswith("/walker/"):
         name = path[len("/walker/"):]
         if "/" in name or name not in PUBLIC_WALKERS or method not in ("POST", "OPTIONS"):
@@ -172,7 +177,9 @@ def classify(method: str, path: str):
         return ("sink", None) if method == "POST" else ("blocked", None)
     if path == "/user/register":
         return ("register", None) if method in ("POST", "OPTIONS") else ("blocked", None)
-    if path in ("/user/login", "/user/refresh-token"):
+    # Not /user/refresh-token: the page signs in again instead, and jac-scale
+    # renews a login from its signature alone, even one that Delete my data ended.
+    if path == "/user/login":
         return ("login", None) if method in ("POST", "OPTIONS") else ("blocked", None)
     if path == "/user/me":
         return ("me", None) if method in ("GET", "OPTIONS") else ("blocked", None)
@@ -298,6 +305,9 @@ class Gateway:
         self.per_ip_model = InflightCounter(self.cfg.inflight_per_ip, mk)
         self.per_ip_guest = InflightCounter(self.cfg.inflight_per_ip, mk)
         self.guest_slots = None
+        self._guest_name = "cm-guest-" + secrets.token_hex(8)
+        self._guest_pw = secrets.token_urlsafe(24)
+        self._guest_made = False
         self._guest_token = ""
         self.global_slots = None
         self.model_slots = None
@@ -392,14 +402,14 @@ class Gateway:
         while days > 0:
             await asyncio.sleep(3600)
             try:
-                done = await asyncio.to_thread(purge, days)
+                done = await asyncio.to_thread(purge, days, DATA_DIR, None, (self._guest_name,))
                 if done["visitors"]:
                     print(f"civicmesh_retention: removed {done['visitors']} idle visitors, {done['records']} records", file=sys.stderr, flush=True)
             except Exception as ex:
                 print("civicmesh_retention_failed: " + type(ex).__name__, file=sys.stderr, flush=True)
 
     def _health_checks(self) -> dict:
-        """Slow enough (a file written, 51 catalogs read) to run off the event loop."""
+        """Slow enough (a file written, every catalog read) to run off the event loop."""
         checks = {"data": "ok", "disk": "ok", "database": "ok"}
         if data_problems():
             checks["data"] = "failed"
@@ -436,7 +446,9 @@ class Gateway:
         checks["engine"] = "ok" if await self._probe() else "failed"
         bad = sorted(k for k, v in checks.items() if v != "ok")
         status = 503 if bad else 200
-        payload = json.dumps({"status": "degraded" if bad else "ok", "checks": checks}).encode()
+        # Said, never counted: no answer needs a model, but two were retired in
+        # 2026-11 and for a month nothing showed it (cmguard/models.py).
+        payload = json.dumps({"status": "degraded" if bad else "ok", "checks": checks, "optional": {"ai_summary_models": models.shared_word()}}).encode()
         if bad and not self._health_bad:
             print("civicmesh_health_degraded: " + ",".join(bad), file=sys.stderr, flush=True)
         if self._health_bad and not bad:
@@ -688,7 +700,6 @@ class Gateway:
         key = None
         if cls in DEDUP_CLASSES and user:
             key = hashlib.sha256((cls + "|" + user + "|" + scope["path"] + "|").encode() + body).hexdigest()
-            self._sweep_recent()
             cached = self._recent.get(key)
             if cached and cached[0] > time.monotonic():
                 telemetry.count("dedup_hit:" + cls)
@@ -720,43 +731,60 @@ class Gateway:
             await self._end_login(headers.get(b"authorization", b"").decode("latin-1"))
         await self._respond(send, status, payload, headers_raw=raw)
 
-    def _sweep_recent(self):
-        """Drop expired answer copies (held at most a minute, memory only)."""
-        now = time.monotonic()
-        while self._recent:
-            k = next(iter(self._recent))
-            if self._recent[k][0] > now and len(self._recent) <= 4000:
-                break
-            self._recent.pop(k, None)
-
     def _remember(self, key, cls, status, raw, payload):
-        self._sweep_recent()
-        self._recent[key] = (time.monotonic() + self.cfg.dedup_ttl_s.get(cls, 0.0), status, raw, payload)
+        """Keep an answer just long enough for a double tap, in memory only.
+        PRIVACY.md gives the times, so each copy goes on its own timer: they used
+        to wait for the next request, behind any longer-lived copy."""
+        ttl = self.cfg.dedup_ttl_s.get(cls, 0.0)
+        while len(self._recent) >= 4000:
+            self._recent.pop(next(iter(self._recent)))
+        copy = self._recent[key] = (time.monotonic() + ttl, status, raw, payload)
+        asyncio.get_running_loop().call_later(ttl, self._drop_copy, key, copy)
+
+    def _drop_copy(self, key, copy):
+        if self._recent.get(key) is copy:
+            del self._recent[key]
 
     async def _guest_login(self) -> str:
         """The one service login behind GuestIntakeWalker, made on first use.
 
         It never leaves this process, and that walker connects nothing to its
         graph, so the account holds nothing. It skips the sign-up limits, which
-        are what a person with no account may have been refused by.
+        are what a person with no account may have been refused by. One name for
+        as long as this process runs: a login that failed used to leave an
+        account behind on every try.
         """
         if self._guest_token:
             return self._guest_token
-        name = "cm-guest-" + secrets.token_hex(8)
-        pw = secrets.token_urlsafe(24)
+        who, secret = {"type": "username", "value": self._guest_name}, {"type": "password", "password": self._guest_pw}
         try:
-            await self.client.post("/user/register", json={"identities": [{"type": "username", "value": name}], "credential": {"type": "password", "password": pw}}, timeout=10.0)
-            r = await self.client.post("/user/login", json={"identity": {"type": "username", "value": name}, "credential": {"type": "password", "password": pw}}, timeout=10.0)
+            if not self._guest_made:
+                r = await self.client.post("/user/register", json={"identities": [who], "credential": secret}, timeout=10.0)
+                self._guest_made = r.status_code < 300
+            r = await self.client.post("/user/login", json={"identity": who, "credential": secret}, timeout=10.0)
             self._guest_token = str(r.json().get("data", {}).get("token") or "") if r.status_code == 200 else ""
         except Exception:
             self._guest_token = ""
+        if not self._guest_token:
+            self._guest_made = False  # the account may be gone: make it again next time
         return self._guest_token
+
+    async def _acquire_address(self, per_ip, ip: str) -> bool:
+        """This address's next slot, after a short wait. Everyone at a library or
+        a shelter shares one address, and pressing Send together got most of
+        them "busy" at once."""
+        until = time.monotonic() + self.cfg.queue_wait_s
+        while not per_ip.acquire(ip):
+            if time.monotonic() >= until:
+                return False
+            await asyncio.sleep(0.05)
+        return True
 
     async def _forward_api(self, scope, headers, body, cls, ip):
         busy = (503, [(b"content-type", b"application/json"), (b"retry-after", b"2")],
                 error_body(503, "BUSY", "CivicMesh is busy right now. Please try again in a moment."))
         per_ip = self.per_ip_model if cls == "model" else (self.per_ip_guest if cls == "guest" else self.per_ip)
-        if not per_ip.acquire(ip):
+        if not await self._acquire_address(per_ip, ip):
             telemetry.count("rejected:inflight_ip:" + cls)
             return busy
         slots = self.guest_slots if cls == "guest" else self.global_slots
@@ -780,7 +808,7 @@ class Gateway:
                 headers[b"authorization"] = b"Bearer " + token.encode()
             telemetry.count("allowed:" + cls)
             url = scope["path"] + (("?" + scope["query_string"].decode("latin-1")) if scope.get("query_string") else "")
-            attempts = 3 if cls == "forget" else 1
+            attempts = {"forget": 3, "guest": 2}.get(cls, 1)
             for attempt in range(attempts):
                 try:
                     r = await self.client.request(
@@ -796,6 +824,14 @@ class Gateway:
                     telemetry.count("upstream_error:" + cls)
                     return (502, [(b"content-type", b"application/json")],
                             error_body(502, "UPSTREAM", "The service is busy. Please try again."))
+                if cls == "guest":
+                    # The service login ran out. The person asking has none, so
+                    # a 401 means nothing to them: sign in again and ask once more.
+                    if r.status_code != 401:
+                        break
+                    self._guest_token = ""
+                    headers[b"authorization"] = b"Bearer " + (await self._guest_login()).encode()
+                    continue
                 # Delete my data can run twice harmlessly, and it's the one call a
                 # person relies on having worked.
                 if r.status_code < 500 or attempt == attempts - 1:
@@ -804,6 +840,8 @@ class Gateway:
                 await asyncio.sleep(0.5 * (attempt + 1))
             if cls == "guest" and r.status_code == 401:
                 self._guest_token = ""
+                telemetry.count("guest_login_failed")
+                return busy
             if r.status_code >= 500:
                 # jac-scale puts a traceback in `details`; it stays on this side.
                 telemetry.count("upstream_5xx:" + cls)

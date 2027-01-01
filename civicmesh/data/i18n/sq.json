@@ -156,5 +156,11 @@
   "ui.privacy_2": "Mesazhi juaj lexohet në këtë server për të gjetur programe. Nuk ruhet: ruajmë vetëm atë që kuptoi sistemi (llojin e ndihmës, sa urgjente është, madhësinë e familjes, të ardhurat).",
   "ui.privacy_3": "Fjalët tuaja nuk dërgohen te asnjë model AI. Përmbledhja dhe përkthimi opsional shkruhen nga përgjigjja e sistemit (emrat e programeve, numrat e telefonit, hapi tjetër), jo nga ajo që shkruat.",
   "ui.privacy_4": "Mesazheve të krizës (vetëlëndim, abuzim) u përgjigjet kod i fiksuar.",
-  "ui.privacy_5": "Rasti juaj ruhet derisa ta fshini, ose 30 ditë pas mesazhit tuaj të fundit. Pa reklama, pa gjurmim, pa shitje."
+  "ui.privacy_5": "Rasti juaj ruhet derisa ta fshini, ose 30 ditë pas mesazhit tuaj të fundit. Pa reklama, pa gjurmim, pa shitje.",
+  "r.why": "**Pse ky:** {reason}",
+  "why.situation": "Është bërë për situata si e juaja.",
+  "why.income": "Të ardhurat tuaja duken mjaft të ulëta.",
+  "why.age": "Mosha juaj përshtatet.",
+  "why.children": "Është për familje me fëmijë.",
+  "why.no_limit": "Nuk ka kufi të ardhurash."
 }

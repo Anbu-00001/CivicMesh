@@ -10,7 +10,7 @@ limits so the tests run in about a minute (CI does exactly this):
       -e NVIDIA_NIM_API_BASE=http://host.docker.internal:8799/v1 \\
       -e NVIDIA_NIM_API_KEY=nvapi-TESTSECRET-DO-NOT-LEAK-123456 -e NVIDIA_API_KEY=nvapi-TESTSECRET-DO-NOT-LEAK-123456 \\
       -e CIVICMESH_TRUSTED_PROXY_HOPS=1 -e CIVICMESH_RL_REGISTER_IP=5/600 -e CIVICMESH_RL_CHAT_USER=6/60 -e CIVICMESH_RL_CHAT_IP=12/60 \\
-      -e CIVICMESH_INFLIGHT_PER_IP=2 -e CIVICMESH_LLM_MAX_PER_HOUR=12 -e CIVICMESH_LLM_MAX_CONCURRENT=2 \\
+      -e CIVICMESH_RL_GUEST_IP=30/60 -e CIVICMESH_INFLIGHT_PER_IP=2 -e CIVICMESH_LLM_MAX_PER_HOUR=12 -e CIVICMESH_LLM_MAX_CONCURRENT=2 \\
       -e CIVICMESH_SECURITY_LOG_S=5 civicmesh:ci
     CM_CONTAINER=cm-sec CM_FAKE=http://localhost:8799 \\
       CM_SECRETS=nvapi-TESTSECRET-DO-NOT-LEAK-123456,sk-test-DO-NOT-LEAK-openai-123456 \\
@@ -284,10 +284,14 @@ def main():
 
     # ---- S14: credentials never leave the server ----
     s, home_html, _ = req("GET", "/", ip="10.65.0.1")
-    scripts = re.findall(r'src="([^"]+\.js)"', str(home_html))
-    for src in scripts[:5]:
-        req("GET", src if src.startswith("/") else "/" + src, ip="10.65.0.1")
+    # The bundle is linked as client.js?hash=…. The pattern used to end at ".js",
+    # so until 2027-01-01 no script was ever read here.
+    scripts = re.findall(r'src="([^"]+\.js(?:\?[^"]*)?)"', str(home_html))
+    got = [req("GET", src if src.startswith("/") else "/" + src, ip="10.65.0.1") for src in scripts[:5]]
     req("POST", "/walker/PlatformWalker", {}, tok_b, ip="10.65.0.1")
+    # Nothing found means something only if there was something to search.
+    sizes = [len(str(text)) for code, text, _ in got if code == 200]
+    check("S14 the scan had pages, scripts and answers to read", s == 200 and len(sizes) == len(got) and sum(sizes) > 100000 and len(SEEN_BODIES) > 100, (s, scripts, sizes, len(SEEN_BODIES)))
     blob = "\n".join(SEEN_BODIES)
     for secret in SECRETS:
         check(f"S14 no response (API, pages, scripts, errors) contains a provider key ({secret[:10]}…)", secret not in blob and secret[:20] not in blob, "found")

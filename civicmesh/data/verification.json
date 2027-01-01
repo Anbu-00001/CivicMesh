@@ -1,5 +1,5 @@
 {
-  "_about": "What was checked for each program, and when. contact_*: written by tools/check_contacts.py (the program page answers 200 and shows the listed phone; 'unconfirmed' = a bot shield, a page that renders the number with JavaScript, or a real problem: a person must look). rules: written by hand when a program's eligibility rules were compared with an independent source; null = never checked. tests/check_verification.py fails when a record is over a year old.",
+  "_about": "What was checked for each program, and when. contact_*: written by tools/check_contacts.py (the program page answers 200 and shows the listed phone; 'unconfirmed' = a bot shield, a page that renders the number with JavaScript, or a real problem: a person must look). contact_checked moves only when a run confirms the page; contact_manual is what a person saw, and where. rules: written by hand when a program's eligibility rules were compared with an independent source; null = never checked. tests/check_verification.py fails when a contact check is over six months old or a rule check over a year.",
   "programs": {
     "section8-hcv-rule": {
       "program": "Section 8 Housing Choice Voucher Program",
@@ -14,9 +14,9 @@
         "source": "https://www.hud.gov/sites/dfiles/PIH/documents/HCV_Guidebook_Eligibility_Determination_and_Denial_of_Assistance.pdf"
       },
       "contact_manual": {
-        "checked": "2026-10-28",
-        "how": "HUD PIH Customer Service Center (800) 955-2232, weekdays 9-5 ET; finds the local public housing agency, which holds the waiting list",
-        "source": "https://hud.gov/program_offices/public_indian_housing/programs/hcv/about"
+        "checked": "2027-01-01",
+        "how": "USA.gov: \"Call the Public and Indian Housing Information Resource Center at 1-800-955-2232\". hud.gov refuses scripts, so the linked page was not opened. The center finds the local public housing agency, which holds the waiting list",
+        "source": "https://www.usa.gov/public-housing"
       }
     },
     "esg-shelter-rule": {
@@ -33,9 +33,9 @@
     },
     "rrh-rule": {
       "program": "Rapid Re-Housing Program",
-      "contact_checked": "2026-10-27",
-      "contact_result": "unconfirmed",
-      "url_status": 404,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
       "phone_on_page": false,
       "rules": {
         "checked": "2026-11-05",
@@ -50,7 +50,7 @@
     },
     "liheap-rule": {
       "program": "LIHEAP (Low Income Home Energy Assistance Program)",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -74,14 +74,14 @@
         "source": "https://www.hud.gov/helping-americans/public-housing"
       },
       "contact_manual": {
-        "checked": "2026-10-28",
-        "how": "HUD PIH Customer Service Center (800) 955-2232, weekdays 9-5 ET; finds the local public housing agency",
-        "source": "https://www.hud.gov/contactus"
+        "checked": "2027-01-01",
+        "how": "USA.gov: \"Call the Public and Indian Housing Information Resource Center at 1-800-955-2232\". hud.gov refuses scripts, so the linked page was not opened. The center finds the local public housing agency, which holds the waiting list",
+        "source": "https://www.usa.gov/public-housing"
       }
     },
     "ndv-shelter-rule": {
       "program": "National Domestic Violence Hotline Shelter Referral",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -94,7 +94,7 @@
     },
     "coc-psh-rule": {
       "program": "Continuum of Care Permanent Supportive Housing",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -106,7 +106,7 @@
     },
     "hud-vash-rule": {
       "program": "HUD-VASH (Veterans Affairs Supportive Housing)",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -119,8 +119,8 @@
     },
     "salvation-army-th-rule": {
       "program": "Salvation Army Transitional Housing",
-      "contact_checked": "2026-10-27",
-      "contact_result": "unconfirmed",
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
       "rules": {
@@ -136,7 +136,7 @@
     },
     "cc-era-rule": {
       "program": "Catholic Charities Emergency Rental Assistance",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -163,9 +163,9 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-10-27",
-        "how": "Phone, text, chat, 24/7, free and confidential on the program's own site",
-        "source": "https://www.1800runaway.org/"
+        "checked": "2027-01-01",
+        "how": "ACF's hotline list: \"By phone: 1-800-RUNAWAY / 1-800-786-2929\", for runaway and homeless youth. The Safeline's own site refuses scripts and was not opened",
+        "source": "https://acf.gov/programs-services/acf-hotlines-helplines"
       }
     },
     "snap-rule": {
@@ -181,8 +181,8 @@
         "source": "tools/oracle_policyengine.py"
       },
       "contact_manual": {
-        "checked": "2026-10-27",
-        "how": "1-800-221-5689 is USDA's SNAP information line (USDA-hosted page)",
+        "checked": "2027-01-01",
+        "how": "\"SNAP Toll-free Information Number: 1-800-221-5689\" on a USDA-hosted page. fns.usda.gov refuses scripts, so the linked page was not opened",
         "source": "https://fns-prod.azureedge.us/node/1043"
       }
     },
@@ -206,7 +206,7 @@
     },
     "feeding-america-rule": {
       "program": "Feeding America Food Bank Network",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -281,9 +281,9 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-10-28",
-        "how": "USDA National Hunger Hotline 1-866-3-HUNGRY (1-866-348-6479), weekdays 8-8 ET; Spanish 1-877-842-6273",
-        "source": "https://www.fns.usda.gov/national-hunger-hotline"
+        "checked": "2027-01-01",
+        "how": "USA.gov: \"Call the National Hunger Hotline at 1-866-3-HUNGRY (1-866-348-6479)\". fns.usda.gov refuses scripts, so the linked page was not opened. Earlier note (2026-10-28): USDA National Hunger Hotline 1-866-3-HUNGRY (1-866-348-6479), weekdays 8-8 ET; Spanish 1-877-842-6273 (https://www.fns.usda.gov/national-hunger-hotline)",
+        "source": "https://www.usa.gov/emergency-food-assistance"
       }
     },
     "sfmnp-rule": {
@@ -305,7 +305,7 @@
     },
     "fridge-rule": {
       "program": "Community Fridge Network",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -347,18 +347,18 @@
       "form_url_status": 200,
       "rules": {
         "checked": "2026-10-27",
-        "how": "Income test for adults without children and for parents, 12 states x 11 incomes each: 264/264 agree with PolicyEngine US after the parent limits were taken from KFF (before: 262/264, Tennessee)",
+        "how": "Income test for adults without children and for parents, 12 states x 11 incomes each: 264/264 agree with PolicyEngine US after the parent limits were taken from KFF (before: 262/264, Tennessee). Added 2026-12-31: limits at 65 and over and with a disability, all 51 rows read in MACPAC MACStats Exhibit 37 (December 2026); Georgia Pathways, 19 to 64 up to 100% of poverty, read in CMS's renewal letter of 2026-12-21",
         "source": "tools/oracle_programs.py (PolicyEngine US 2.68, 2026-10)"
       },
       "contact_manual": {
-        "checked": "2026-10-28",
-        "how": "HealthCare.gov Marketplace Call Center 1-800-318-2596, 24/7 (healthcare.gov/contact-us); a Marketplace application is screened for Medicaid/CHIP and sent to the state agency. Replaces the CMS main line 1-877-267-2323 (outside judge, 2026-10-28)",
+        "checked": "2027-01-01",
+        "how": "HealthCare.gov: \"1-800-318-2596 (TTY: 1-855-889-4325) Available 24 hours a day, 7 days a week\". A Marketplace application is screened for Medicaid/CHIP and sent to the state agency. Replaces the CMS main line 1-877-267-2323 (outside judge, 2026-10-28)",
         "source": "https://www.healthcare.gov/contact-us/"
       }
     },
     "chip-rule": {
       "program": "CHIP (Children's Health Insurance Program)",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -371,7 +371,7 @@
     },
     "fqhc-rule": {
       "program": "Federally Qualified Health Center Sliding-Scale Care",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -399,9 +399,9 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-11-15",
-        "how": "988lifeline.org/get-help says the LGBTQ+ youth specialized service, the 'Press 3 option', has been restored; APA dates it to September 30, 2026. No text keyword or age limit is stated on either page, so the app says only: call 988 and press 3.",
-        "source": "https://988lifeline.org/get-help/"
+        "checked": "2027-01-01",
+        "how": "NIMH: \"In Crisis? Call or Text 988\". 988lifeline.org refuses scripts, so the linked page was not opened. Earlier note (2026-11-15): 988lifeline.org/get-help says the LGBTQ+ youth specialized service, the 'Press 3 option', has been restored; APA dates it to September 30, 2026. No text keyword or age limit is stated on either page, so the app says only: call 988 and press 3 (https://988lifeline.org/get-help/)",
+        "source": "https://www.nimh.nih.gov/health/find-help"
       }
     },
     "samhsa-rule": {
@@ -417,14 +417,14 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-10-28",
-        "how": "SAMHSA National Helpline 1-800-662-HELP (4357), free, confidential, 24/7, English and Spanish",
-        "source": "https://www.samhsa.gov/find-help/helplines/national-helpline"
+        "checked": "2027-01-01",
+        "how": "HHS: \"SAMHSA National Helpline ... Call 1-800-662-4357\". samhsa.gov refuses scripts, so the linked page was not opened. Earlier note (2026-10-28): SAMHSA National Helpline 1-800-662-HELP (4357), free, confidential, 24/7, English and Spanish (https://www.samhsa.gov/find-help/helplines/national-helpline)",
+        "source": "https://www.hhs.gov/opioids/treatment/index.html"
       }
     },
     "ryan-white-rule": {
       "program": "Ryan White HIV/AIDS Program",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -460,10 +460,10 @@
     },
     "dental-clinic-rule": {
       "program": "Free Dental Clinic Network (NASDOH)",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
-      "phone_on_page": false,
+      "phone_on_page": true,
       "rules": {
         "checked": null,
         "kind": "state_set",
@@ -472,7 +472,7 @@
     },
     "eyecare-america-rule": {
       "program": "EyeCare America Senior Program",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -501,7 +501,7 @@
     },
     "lsc-rule": {
       "program": "Legal Services Corporation Civil Legal Aid",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -514,7 +514,7 @@
     },
     "imm-legal-rule": {
       "program": "National Immigration Legal Services Directory",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -526,7 +526,7 @@
     },
     "pd-rule": {
       "program": "Public Defender Service",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -538,7 +538,7 @@
     },
     "tenant-rights-rule": {
       "program": "LawHelp.org Tenant Help (legal aid directory)",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -555,7 +555,7 @@
     },
     "dv-legal-rule": {
       "program": "National Domestic Violence Legal Advocacy",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -584,7 +584,7 @@
     },
     "cfpb-rule": {
       "program": "Consumer Financial Protection Bureau Complaint System",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -596,7 +596,7 @@
     },
     "expungement-rule": {
       "program": "Expungement and Record Sealing Clinic",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -608,7 +608,7 @@
     },
     "aba-fla-rule": {
       "program": "ABA Free Legal Answers",
-      "contact_checked": "2026-10-27",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
@@ -642,17 +642,17 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-10-28",
-        "how": "Phone 1-800-422-4453, text and chat on the program's own site",
-        "source": "https://www.childhelphotline.org/"
+        "checked": "2027-01-01",
+        "how": "ACF's hotline list: \"ChildHelp National Child Abuse Hotline: 1-800-4-A-CHILD (1-800-422-4453)\". The hotline's own site refuses scripts and was not opened",
+        "source": "https://acf.gov/programs-services/acf-hotlines-helplines"
       }
     },
     "nhth-rule": {
       "program": "National Human Trafficking Hotline",
-      "contact_checked": "2026-10-28",
-      "contact_result": "unconfirmed",
-      "url_status": null,
-      "phone_on_page": null,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
+      "phone_on_page": true,
       "rules": {
         "checked": null,
         "kind": "no_income_test",
@@ -676,17 +676,17 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-10-28",
-        "how": "Phone 800.656.HOPE (4673) and 24/7 online chat, per RAINN",
-        "source": "https://hotline.rainn.org/online"
+        "checked": "2027-01-01",
+        "how": "Justice Department: \"Rape, Abuse & Incest National Network 800-656-HOPE (800-656-4673)\". rainn.org refuses scripts, so the linked page was not opened. Earlier note (2026-10-28): Phone 800.656.HOPE (4673) and 24/7 online chat, per RAINN (https://hotline.rainn.org/online)",
+        "source": "https://www.justice.gov/ovw/sexual-assault"
       }
     },
     "whd-rule": {
       "program": "U.S. Department of Labor Wage and Hour Division",
-      "contact_checked": "2026-10-29",
-      "contact_result": "unconfirmed",
-      "url_status": null,
-      "phone_on_page": null,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
+      "phone_on_page": true,
       "rules": {
         "checked": null,
         "kind": "no_income_test",
@@ -710,17 +710,17 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-10-29",
-        "how": "\"contact the NCHE helpline at 800-308-2145 or homeless@serve.org\", in NCHE's own brief on nche.ed.gov (April 2023)",
+        "checked": "2027-01-01",
+        "how": "\"contact the NCHE helpline at 800-308-2145 or homeless@serve.org\", in NCHE's own brief (April 2023), still on nche.ed.gov; the home page answers but shows no number",
         "source": "https://nche.ed.gov/wp-content/uploads/2023/04/SSW.pdf"
       }
     },
     "poison-rule": {
       "program": "Poison Control (Poison Help line)",
-      "contact_checked": "2026-11-02",
-      "contact_result": "unconfirmed",
-      "url_status": null,
-      "phone_on_page": null,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
+      "phone_on_page": true,
       "rules": {
         "checked": null,
         "kind": "no_income_test",
@@ -734,10 +734,10 @@
     },
     "tanf-rule": {
       "program": "TANF (Temporary Assistance for Needy Families)",
-      "contact_checked": "2026-11-02",
-      "contact_result": "unconfirmed",
-      "url_status": null,
-      "phone_on_page": null,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
+      "phone_on_page": false,
       "rules": {
         "checked": "2026-11-05",
         "how": "Highest state $2,935 a month for a family of three, July 2023",
@@ -756,14 +756,14 @@
       "url_status": null,
       "phone_on_page": null,
       "rules": {
-        "checked": "2026-11-05",
-        "how": "$994 and $1,491 in 2026",
-        "source": "https://www.ssa.gov/redbook/newfor2026.htm"
+        "checked": "2026-12-31",
+        "how": "$994 and $1,491 a month in 2026, $1,029 and $1,544 from January 2027 (91 FR 67380)",
+        "source": "https://www.federalregister.gov/documents/2026/10/26/2026-21796/cost-of-living-increase-and-other-determinations-for-2027"
       },
       "contact_manual": {
-        "checked": "2026-11-02",
-        "how": "1-800-772-1213 on SSA's How to Reach Social Security page; figures from SSA's 2026 COLA fact sheet. SSA's site refuses scripted requests",
-        "source": "https://www.ssa.gov/redbook/eng/howtoreachus.htm"
+        "checked": "2027-01-01",
+        "how": "SSA: \"You can call us at 1-800-772-1213 between 8:00 a.m. – 7:00 p.m. local time, Monday through Friday\"",
+        "source": "https://www.ssa.gov/agency/contact/phone.html"
       }
     },
     "ssdi-rule": {
@@ -773,14 +773,14 @@
       "url_status": null,
       "phone_on_page": null,
       "rules": {
-        "checked": "2026-11-05",
-        "how": "$1,690 and $2,830 a month in 2026",
-        "source": "https://www.ssa.gov/redbook/newfor2026.htm"
+        "checked": "2026-12-31",
+        "how": "$1,690 and $2,830 a month in 2026, $1,770 and $2,950 from January 2027 (91 FR 67380)",
+        "source": "https://www.federalregister.gov/documents/2026/10/26/2026-21796/cost-of-living-increase-and-other-determinations-for-2027"
       },
       "contact_manual": {
-        "checked": "2026-11-02",
-        "how": "1-800-772-1213 on SSA's How to Reach Social Security page; $1,690 and $2,830 from SSA's 2026 Red Book",
-        "source": "https://www.ssa.gov/redbook/newfor2026.htm"
+        "checked": "2027-01-01",
+        "how": "SSA: \"You can call us at 1-800-772-1213 between 8:00 a.m. – 7:00 p.m. local time, Monday through Friday\". Earlier note (2026-11-02): 1-800-772-1213 on SSA's How to Reach Social Security page; $1,690 and $2,830 from SSA's 2026 Red Book (https://www.ssa.gov/redbook/newfor2026.htm)",
+        "source": "https://www.ssa.gov/agency/contact/phone.html"
       }
     },
     "ccdf-rule": {
@@ -812,9 +812,9 @@
         "why": "Each state, county or provider sets this. The app labels its figure as typical or says it varies, so there is no one rule to check."
       },
       "contact_manual": {
-        "checked": "2026-11-02",
-        "how": "1-877-US-2JOBS and the wording on who qualifies are on the Labor Department's page; work authorization is 26 U.S.C. 3304(a)(14)",
-        "source": "https://www.dol.gov/general/topic/unemployment-insurance"
+        "checked": "2027-01-01",
+        "how": "Labor Department: \"1-877-US-2JOBS (1-877-872-5627)\". Earlier note (2026-11-02): 1-877-US-2JOBS and the wording on who qualifies are on the Labor Department's page; work authorization is 26 U.S.C. 3304(a)(14) (https://www.dol.gov/general/topic/unemployment-insurance)",
+        "source": "https://www.dol.gov/agencies/eta/contact"
       }
     },
     "eitc-rule": {
@@ -824,22 +824,22 @@
       "url_status": null,
       "phone_on_page": null,
       "rules": {
-        "checked": null,
-        "kind": "no_income_test",
-        "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
+        "checked": "2026-12-31",
+        "how": "2026 limits read in Rev. Proc. 2025-32, section 4.06: no credit from $19,540, $51,593, $58,629 or $62,974 for a single filer with none, one, two or three or more children, and from $26,820, $58,863, $65,899 or $70,244 filing jointly",
+        "source": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf"
       },
       "contact_manual": {
-        "checked": "2026-11-02",
-        "how": "Rules from the IRS who-qualifies page; 2026 amounts from Rev. Proc. 2025-32; 800-906-9887 is the IRS free-help locator line",
-        "source": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf"
+        "checked": "2027-01-01",
+        "how": "IRS: \"use the VITA Locator Tool or call 800-906-9887\". Earlier note (2026-11-02): Rules from the IRS who-qualifies page; 2026 amounts from Rev. Proc. 2025-32; 800-906-9887 is the IRS free-help locator line (https://www.irs.gov/pub/irs-drop/rp-25-32.pdf)",
+        "source": "https://www.irs.gov/individuals/free-tax-return-preparation-for-qualifying-taxpayers"
       }
     },
     "vita-rule": {
       "program": "VITA Free Tax Help (IRS Volunteer Income Tax Assistance)",
-      "contact_checked": "2026-11-02",
-      "contact_result": "unconfirmed",
-      "url_status": null,
-      "phone_on_page": null,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
+      "phone_on_page": true,
       "rules": {
         "checked": "2026-11-05",
         "how": "About $70,244 or less; sites set their own limits",
@@ -853,10 +853,10 @@
     },
     "aca-rule": {
       "program": "Health Insurance Marketplace savings (premium tax credit)",
-      "contact_checked": "2026-11-02",
-      "contact_result": "unconfirmed",
-      "url_status": null,
-      "phone_on_page": null,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
+      "phone_on_page": true,
       "rules": {
         "checked": "2026-11-05",
         "how": "100% to 400% of poverty after the enhanced credits expired",
@@ -870,7 +870,7 @@
     },
     "medicare-rule": {
       "program": "Medicare",
-      "contact_checked": "2026-11-05",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -883,28 +883,28 @@
     },
     "msp-rule": {
       "program": "Medicare Savings Programs",
-      "contact_checked": "2026-11-05",
-      "contact_result": "unconfirmed",
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
       "form_url_status": null,
       "rules": {
-        "checked": null,
-        "kind": "no_income_test",
-        "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
+        "checked": "2026-12-31",
+        "how": "Income limits of 100%, 120% and 135% of poverty for QMB, SLMB and QI (42 CFR 435.123 to 435.125); savings limits of $10,320 and $15,470 from January 2027 (CMS bulletin, 2026-11-24)",
+        "source": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11242026.pdf"
       }
     },
     "extra-help-rule": {
       "program": "Medicare Extra Help (Part D Low-Income Subsidy)",
-      "contact_checked": "2026-11-05",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
       "form_url_status": null,
       "rules": {
-        "checked": null,
-        "kind": "no_income_test",
-        "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
+        "checked": "2026-12-31",
+        "how": "Income under 150 percent of poverty for the family's size, read in 42 CFR 423.773 (a)(1) and (b)(1), in force since plan year 2024",
+        "source": "https://www.ecfr.gov/current/title-42/section-423.773"
       }
     },
     "ship-rule": {
@@ -922,7 +922,7 @@
     },
     "va-health-rule": {
       "program": "VA Health Care",
-      "contact_checked": "2026-11-05",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -948,8 +948,8 @@
     },
     "title-x-rule": {
       "program": "Title X Family Planning Clinics",
-      "contact_checked": "2026-11-05",
-      "contact_result": "unconfirmed",
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
       "form_url_status": null,
@@ -961,7 +961,7 @@
     },
     "eldercare-rule": {
       "program": "Eldercare Locator",
-      "contact_checked": "2026-11-05",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -974,8 +974,8 @@
     },
     "aps-rule": {
       "program": "Adult Protective Services (state directory)",
-      "contact_checked": "2026-11-05",
-      "contact_result": "unconfirmed",
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": false,
       "form_url_status": null,
@@ -987,7 +987,7 @@
     },
     "stronghearts-rule": {
       "program": "StrongHearts Native Helpline",
-      "contact_checked": "2026-11-05",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -998,23 +998,9 @@
         "source": "https://strongheartshelpline.org/"
       }
     },
-    "maternal-mh-rule": {
-      "program": "National Maternal Mental Health Hotline",
-      "contact_checked": "2026-11-17",
-      "contact_result": "confirmed",
-      "url_status": null,
-      "phone_on_page": true,
-      "form_url_status": null,
-      "contact_manual": {"checked": "2026-11-17", "how": "1-833-TLC-MAMA (1-833-852-6262), call or text, 24/7, English and Spanish with interpreters, per HRSA's FAQ and HHS's 2023-05-12 release; the hotline page refused automated fetches", "source": "https://mchb.hrsa.gov/national-maternal-mental-health-hotline/faq"},
-      "rules": {
-            "checked": "2026-11-17",
-            "how": "Anyone pregnant or after a birth, and their families; not an emergency line (988 for a suicidal crisis)",
-            "source": "https://mchb.hrsa.gov/national-maternal-mental-health-hotline/faq"
-      }
-    },
     "trevor-rule": {
       "program": "The Trevor Project",
-      "contact_checked": "2026-11-05",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -1025,9 +1011,27 @@
         "source": "https://www.thetrevorproject.org/get-help/"
       }
     },
+    "maternal-mh-rule": {
+      "program": "National Maternal Mental Health Hotline",
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
+      "phone_on_page": true,
+      "form_url_status": null,
+      "contact_manual": {
+        "checked": "2026-11-17",
+        "how": "1-833-TLC-MAMA (1-833-852-6262), call or text, 24/7, English and Spanish with interpreters, per HRSA's FAQ and HHS's 2023-05-12 release; the hotline page refused automated fetches",
+        "source": "https://mchb.hrsa.gov/national-maternal-mental-health-hotline/faq"
+      },
+      "rules": {
+        "checked": "2026-11-17",
+        "how": "Anyone pregnant or after a birth, and their families; not an emergency line (988 for a suicidal crisis)",
+        "source": "https://mchb.hrsa.gov/national-maternal-mental-health-hotline/faq"
+      }
+    },
     "lifeline-rule": {
       "program": "Lifeline (phone and internet discount)",
-      "contact_checked": "2026-11-05",
+      "contact_checked": "2027-01-01",
       "contact_result": "confirmed",
       "url_status": 200,
       "phone_on_page": true,
@@ -1051,9 +1055,9 @@
         "source": "https://www.hud.gov/stat/sfh/housing-counseling"
       },
       "contact_manual": {
-        "checked": "2026-11-05",
-        "how": "HUD housing counseling pages, read through search excerpts; hud.gov refused a direct fetch",
-        "source": "https://www.hud.gov/stat/sfh/housing-counseling"
+        "checked": "2027-01-01",
+        "how": "CFPB: \"Call HUD, enter your ZIP code and they'll refer you to a counselor near you. (800) 569-4287\". hud.gov refuses scripts, so the linked page was not opened",
+        "source": "https://www.consumerfinance.gov/mortgagehelp/"
       }
     },
     "ajc-rule": {
@@ -1069,9 +1073,9 @@
         "source": "https://www.careeronestop.org/LocalHelp/AmericanJobCenters/american-job-centers.aspx"
       },
       "contact_manual": {
-        "checked": "2026-11-05",
-        "how": "CareerOneStop pages, read through search excerpts; a direct fetch was refused. dol.gov's own page swaps the voice and TTY numbers and is years old, so CareerOneStop's is used",
-        "source": "https://www.careeronestop.org/LocalHelp/AmericanJobCenters/american-job-centers.aspx"
+        "checked": "2027-01-01",
+        "how": "Labor Department: \"1-877-US-2JOBS (1-877-872-5627)\". careeronestop.org refuses scripts, so the linked page was not opened. Earlier note (2026-11-05): CareerOneStop pages, read through search excerpts; a direct fetch was refused. dol.gov's own page swaps the voice and TTY numbers and is years old, so CareerOneStop's is used (https://www.careeronestop.org/LocalHelp/AmericanJobCenters/american-job-centers.aspx)",
+        "source": "https://www.dol.gov/agencies/eta/contact"
       }
     },
     "fema-rule": {
@@ -1087,9 +1091,9 @@
         "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
       },
       "contact_manual": {
-        "checked": "2026-11-05",
-        "how": "ACL's emergency response page (acl.gov/programs/emergency-response-information); fema.gov refused a direct fetch",
-        "source": "https://www.disasterassistance.gov/"
+        "checked": "2027-01-01",
+        "how": "FEMA: \"Apply for disaster assistance online, by phone at 1-800-621-3362 or in person at a Disaster Recovery Center\". disasterassistance.gov refuses scripts, so the linked page was not opened",
+        "source": "https://www.fema.gov/assistance/individual"
       }
     },
     "head-start-rule": {
@@ -1133,9 +1137,9 @@
     },
     "child-support-rule": {
       "program": "Child Support Services",
-      "contact_checked": "2026-11-05",
-      "contact_result": "unconfirmed",
-      "url_status": 403,
+      "contact_checked": "2027-01-01",
+      "contact_result": "confirmed",
+      "url_status": 200,
       "phone_on_page": false,
       "form_url_status": null,
       "rules": {
@@ -1150,11 +1154,11 @@
       "contact_result": "unconfirmed",
       "url_status": null,
       "phone_on_page": false,
-      "form_url_status": null,
+      "form_url_status": 403,
       "contact_manual": {
-        "checked": "2026-11-05",
-        "how": "Military OneSource pages give 800-342-9647, 24/7",
-        "source": "https://www.militaryonesource.mil/confidential-counseling/"
+        "checked": "2027-01-01",
+        "how": "Minnesota National Guard: \"1 (800) 342-9647 24 hours a day, seven days a week\". militaryonesource.mil refuses scripts, so the linked page was not opened",
+        "source": "https://mn.gov/mnng/resources/service-members-and-families/military-onesource.jsp"
       },
       "rules": {
         "checked": "2026-11-05",

@@ -8,15 +8,18 @@
 410, or a page that answers 200 and no longer shows a number it used to show.
 
 For each program in data/resources.json this fetches `online_url` (and the
-form URL when there is one) and records the HTTP status and whether the
-listed phone number appears on the page. It records what was checked and
-when, nothing more: a page that answers and shows the number is evidence the
-contact is current, not a review of the eligibility rules. Rule checks are
-recorded by hand in the same file ("rules"), with their source.
+form URL when there is one) and looks for the listed phone number on the page.
+It records what was checked and when, nothing more: a page that answers and
+shows the number is evidence the contact is current, not a review of the
+eligibility rules. Rule checks are recorded by hand in the same file
+("rules"), with their source.
 
-Many government sites refuse scripted requests (403 from a bot shield) or
-render the number with JavaScript. Those come out as "unconfirmed", which
-means a person has to look, not that the contact is wrong.
+Only a page that answers and shows the number moves `contact_checked`. Many
+government sites refuse scripted requests (403 from a bot shield) or render
+the number with JavaScript; those keep their old record and date, and the run
+ends with a list of what a person has to look at, and by when. (Until
+2027-01-01 every run put today's date on all of them, so a run that confirmed
+nothing still started the six months again.)
 tests/check_verification.py fails CI when a contact check is over six months
 old or a rule check over a year.
 """
@@ -35,9 +38,11 @@ CATALOG = os.path.join(HERE, "data", "resources.json")
 OUT = os.path.join(HERE, "data", "verification.json")
 ABOUT = ("What was checked for each program, and when. contact_*: written by tools/check_contacts.py "
          "(the program page answers 200 and shows the listed phone; 'unconfirmed' = a bot shield, a page that "
-         "renders the number with JavaScript, or a real problem: a person must look). rules: written by hand "
+         "renders the number with JavaScript, or a real problem: a person must look). contact_checked moves only "
+         "when a run confirms the page; contact_manual is what a person saw, and where. rules: written by hand "
          "when a program's eligibility rules were compared with an independent source; null = never checked. "
          "tests/check_verification.py fails when a contact check is over six months old or a rule check over a year.")
+CONTACT_MAX_AGE_DAYS = 183  # tests/check_verification.py fails after this
 UA = "Mozilla/5.0 (X11; Linux x86_64) CivicMesh-contact-check/1.0 (+https://github.com/Anbu-00001/CivicMesh)"
 
 
@@ -70,13 +75,42 @@ def phone_on_page(phone, text):
     return d in page or (d.startswith("1") and d[1:] in page)
 
 
+def update(rec, status, found, own_phone, today):
+    """(new record, what changed for the worse) after one look at a program's page.
+
+    A look that confirms nothing leaves the record and its date alone, unless it
+    shows a real problem: the page is gone, or it answers without the number it
+    used to show. The first look at a new program starts its clock."""
+    rec, problems = dict(rec), []
+    confirmed = status == 200 and (found or not own_phone)
+    if status in (404, 410):
+        problems.append("gone")
+    if own_phone and status == 200 and not found and rec.get("phone_on_page") is True:
+        problems.append("number")
+    new = not rec.get("contact_checked")
+    if confirmed or problems or new:
+        rec.update({"contact_result": "confirmed" if confirmed else "unconfirmed", "url_status": status, "phone_on_page": found})
+    if confirmed or new:
+        rec["contact_checked"] = today
+    return rec, problems
+
+
+def look_by(rec):
+    """The day tests/check_verification.py starts failing unless someone looks."""
+    dates = [rec.get("contact_checked"), (rec.get("contact_manual") or {}).get("checked")]
+    newest = max(datetime.date.fromisoformat(d) for d in dates if d)
+    return newest + datetime.timedelta(days=CONTACT_MAX_AGE_DAYS + 1)
+
+
 def main():
+    if set(sys.argv[1:]) - {"--dry-run", "--strict"}:  # --help used to start 150 requests
+        sys.exit(__doc__)
     dry = "--dry-run" in sys.argv
     today = datetime.date.today().isoformat()
     progs = json.load(open(CATALOG, encoding="utf-8"))["resources"]
     old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {"programs": {}}
     out = {"_about": ABOUT, "programs": {}}
-    changed = []
+    changed, by_hand = [], []
     for p in progs:
         rid = p["eligibility"]["rule_id"]
         status, text = fetch(p.get("online_url", ""))
@@ -87,29 +121,29 @@ def main():
         found = phone_on_page(p.get("contact_phone", ""), text)
         # 2-1-1 is the national referral line, not the program's own number.
         own_phone = digits(p.get("contact_phone", "")) not in ["", "211"]
-        ok = status == 200 and (found or not own_phone)
-        rec = dict(old["programs"].get(rid, {}))
-        if status in (404, 410):
+        rec, problems = update(old["programs"].get(rid, {}), status, found, own_phone, today)
+        rec = {"program": p["agency_name"], **{k: v for k, v in rec.items() if k != "program"}}
+        if "gone" in problems:
             changed.append(f"{rid}: {p.get('online_url')} answers {status}")
-        if own_phone and status == 200 and not found and rec.get("phone_on_page") is True:
+        if "number" in problems:
             changed.append(f"{rid}: {p.get('contact_phone')} is no longer on {p.get('online_url')}")
-        rec.update({
-            "program": p["agency_name"],
-            "contact_checked": today,
-            "contact_result": "confirmed" if ok else "unconfirmed",
-            "url_status": status,
-            "phone_on_page": found,
-        })
+        ok = status == 200 and (found or not own_phone)
+        if not ok:
+            by_hand.append((look_by(rec), rid, p.get("contact_phone", "") or "link only", p.get("online_url", "")))
         if fstatus is not None:
             rec["form_url_status"] = fstatus
         rec.setdefault("rules", {"checked": None, "how": "", "source": ""})
         out["programs"][rid] = rec
-        print(f"{rid:<26} {str(status):>4} phone={'yes' if found else 'no ':<3} form={str(fstatus or '-'):>4}  {rec['contact_result']}")
+        print(f"{rid:<26} {str(status):>4} phone={'yes' if found else 'no ':<3} form={str(fstatus or '-'):>4}  {'confirmed' if ok else 'not confirmed'}")
     if not dry:
         with open(OUT, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=2, ensure_ascii=False)
             f.write("\n")
         print("wrote", os.path.relpath(OUT, HERE))
+    if by_hand:
+        print(f"\n{len(by_hand)} not confirmed by this run. A person should open each page before its day, and record it under contact_manual:")
+        for day, rid, phone, url in sorted(by_hand):
+            print(f"  by {day}  {rid:<26} {phone:<16} {url}")
     for c in changed:
         print("CHANGED", c)
     if "--strict" in sys.argv and changed:

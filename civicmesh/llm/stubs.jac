@@ -1,17 +1,18 @@
-"""byLLM stubs — the pipeline's entire LLM surface: at most ONE call per turn.
+"""byLLM stubs — the pipeline's entire LLM surface: at most ONE call per turn,
+and none of them ever waited for.
 
 Everything that can be computed is computed (engine/*.jac). The model is used
 only where language is genuinely open-ended:
 
-  understand_message  sync, only when the deterministic parser can't route the
-                      message (no category evidence, or a language other than
-                      English/Spanish). Tight timeout, no retries.
-  narrate_turn        async, OFF the critical path: the client already shows
-                      the deterministic answer; this adds a warm, localized
-                      two-sentence summary and translates follow-up chips.
+  understand_message  sync, and only if the operator lets a model read messages:
+                      the deterministic parser couldn't route this one. Tight
+                      timeout, no retries.
+  narrate_turn        async, OFF the critical path: the client already shows the
+                      deterministic answer; this adds two sentences that repeat
+                      it. Optional: the engine says the same things itself.
 
 Each stub is a typed Meaning-Typed-Programming function (`by <pool>`): the
-return object + `sem` strings are the prompt, byllm enforces the schema.
+signature + `sem` strings are the prompt.
 """
 
 import os;
@@ -57,41 +58,23 @@ glob SDK_RETRIES_PINNED: bool = pin_sdk_retries();
 # refuses, the call fails before any network request; narration and
 # translation already treat that as "no optional text", and the deterministic
 # answer is unaffected.
-import from cmguard.budget { install as install_model_budget, BUDGET as MODEL_BUDGET, fallback_chain }
+import from cmguard.budget { install as install_model_budget, BUDGET as MODEL_BUDGET }
 glob MODEL_BUDGET_INSTALLED: bool = install_model_budget();
 
-# Tried in order (litellm Router fallback). NVIDIA retired
-# meta/llama-3.1-8b-instruct on 2026-08-26 and mistralai/mistral-nemotron by
-# 2026-10-03 (410 Gone), and nv-mistralai/mistral-nemo-12b answers 404 on our
-# key, so the NIM chain is gpt-oss-20b → Gemma 4 (both in NVIDIA's model list,
-# https://integrate.api.nvidia.com/v1/models). A model that answers 404/410 is
-# skipped from then on (cmguard/budget.py). Groq's gpt-oss-20b (strict
-# json_schema, ~1k tok/s) leads when GROQ_API_KEY is set. CIVICMESH_LLM_MODELS
-# (comma-separated litellm ids) overrides everything.
-glob NIM_MODELS: list[str] = [
-    "nvidia_nim/openai/gpt-oss-20b",
-    "nvidia_nim/google/gemma-4-31b-it"
-];
-glob GROQ_MODELS: list[str] = ["groq/openai/gpt-oss-20b"];
+# ---------- which models ----------
+# data/models.json lists the tested models, best first; cmguard/models.py skips
+# the ones the provider no longer serves and says so. It used to be two names
+# written here, and both were retired within a week (2026-11).
+# CIVICMESH_LLM_MODELS (comma-separated litellm ids) replaces the list.
+import from cmguard.models { pool as model_pool, watch as watch_models }
+
+glob MODELS_WATCHED: bool = watch_models();
 
 def build_pool_models -> list {
-    raw = str(os.environ.get("CIVICMESH_LLM_MODELS", "")).strip();
-    names: list[str] = [];
-    if raw {
-        names = [n.strip() for n in raw.split(",") if n.strip()];
-    } else {
-        if str(os.environ.get("GROQ_API_KEY", "")).strip() {
-            names = names + list(GROQ_MODELS);
-        }
-        names = names + list(NIM_MODELS);
-    }
-    models: list = [Model(model_name=n) for n in names];
-    featherless_key = str(os.environ.get("FEATHERLESS_API_KEY", "")).strip();
-    if featherless_key {
-        models.append(Model(
-            model_name="featherless_ai/meta-llama/Llama-3.1-8B-Instruct",
-            api_key=featherless_key
-        ));
+    models: list = [];
+    for n in model_pool("summary") {
+        # litellm finds the other providers' keys by itself.
+        models.append(Model(model_name=n, api_key=str(os.environ.get("FEATHERLESS_API_KEY", "")).strip()) if n.startswith("featherless_ai/") else Model(model_name=n));
     }
     return models;
 }
@@ -100,6 +83,11 @@ def build_pool_models -> list {
 def pool_model_names -> list {
     return [str(m.model_name) for m in build_pool_models()];
 }
+
+# NVIDIA's current models think before they answer unless told not to. Measured
+# 2026-12-31 on the same made-up case: 5 to 12 s and often no text at all with
+# it on, about 1 s with it off (docs/ENGINE.md). Two sentences need no thinking.
+glob NO_THINKING: dict = {"chat_template_kwargs": {"enable_thinking": False}};
 
 """Belt and braces: also pin max_retries=0 in each deployment's litellm_params.
 
@@ -110,6 +98,9 @@ def without_sdk_retries(pool: Any) -> Any {
     try {
         for dep in list(pool._router.model_list) {
             dep["litellm_params"]["max_retries"] = 0;
+            if str(dep["litellm_params"]["model"]).startswith("nvidia_nim/") {
+                dep["litellm_params"]["extra_body"] = dict(NO_THINKING);
+            }
         }
     } except Exception as _ex {}
     return pool;
@@ -117,48 +108,13 @@ def without_sdk_retries(pool: Any) -> Any {
 
 # Sync path: the user is waiting (the walker also enforces a 3.5 s deadline).
 glob fast_pool = without_sdk_retries(ModelPool(models=build_pool_models(), strategy="fallback", num_retries=0, timeout=5.0));
-# Async path: nobody is blocked (the answer is already on screen under a
-# "writing a summary" placeholder), so each model gets 25 s, and two models
-# fit inside the gateway's 60 s limit for model calls. It was 8 s, tuned for
-# Mistral-Nemotron (5.8–7.9 s on NVIDIA's free tier); gpt-oss-20b and Gemma 4
-# didn't answer within 8 s on the first live check after the model switch
-# (2026-10-04). Free-tier latency is the cost of the free tier; a Groq key
-# (GROQ_API_KEY) leads the pool at about a second. CIVICMESH_NARRATE_TIMEOUT_S
-# overrides it.
-glob NARRATE_TIMEOUT_S: float = float(os.environ.get("CIVICMESH_NARRATE_TIMEOUT_S", "25") or "25");
+# Async path: nobody is blocked (the answer is already on screen), but a late
+# summary under an answer someone has finished reading is no use either. The
+# tested models answer in one to four seconds, so each gets 10 s and all five
+# fit inside the gateway's 60 s limit. It was 25 s for gpt-oss-20b and Gemma 4
+# on the free tier. CIVICMESH_NARRATE_TIMEOUT_S overrides it.
+glob NARRATE_TIMEOUT_S: float = float(os.environ.get("CIVICMESH_NARRATE_TIMEOUT_S", "10") or "10");
 glob narrate_pool = without_sdk_retries(ModelPool(models=build_pool_models(), strategy="fallback", num_retries=0, timeout=NARRATE_TIMEOUT_S));
-
-# Long-tail languages: Gemma 4 (pre-trained on 140+ languages, on NVIDIA NIM)
-# leads, then the default chain. CIVICMESH_POLYGLOT_MODELS overrides the lead.
-glob POLYGLOT_MODELS: list[str] = ["nvidia_nim/google/gemma-4-31b-it"];
-
-def build_polyglot_models -> list {
-    raw = str(os.environ.get("CIVICMESH_POLYGLOT_MODELS", "")).strip();
-    lead: list[str] = [n.strip() for n in raw.split(",") if n.strip()] if raw else list(POLYGLOT_MODELS);
-    rest = [m for m in build_pool_models() if str(m.model_name) not in lead];
-    return [Model(model_name=n) for n in lead] + rest;
-}
-
-def polyglot_model_names -> list {
-    return [str(m.model_name) for m in build_polyglot_models()];
-}
-
-# Gemma, the polyglot lead, timed out at 25 s on every call on 2026-10-29, and
-# each wait came before the fallback that answered. A lead with a model behind
-# it gets 10 s; a slow lead is then skipped for a while (cmguard/budget.py).
-# CIVICMESH_POLYGLOT_LEAD_TIMEOUT_S overrides it.
-glob POLYGLOT_LEAD_TIMEOUT_S: float = float(os.environ.get("CIVICMESH_POLYGLOT_LEAD_TIMEOUT_S", "10") or "10");
-
-"""Give the pool's first model its own, shorter timeout (litellm reads it per deployment)."""
-def with_lead_timeout(pool: Any, seconds: float) -> Any {
-    try {
-        deps = list(pool._router.model_list);
-        if len(deps) > 1 { deps[0]["litellm_params"]["timeout"] = seconds; }
-    } except Exception as _ex {}
-    return pool;
-}
-
-glob polyglot_pool = with_lead_timeout(without_sdk_retries(ModelPool(models=build_polyglot_models(), strategy="fallback", num_retries=0, timeout=NARRATE_TIMEOUT_S)), POLYGLOT_LEAD_TIMEOUT_S);
 
 # ---------- types kept for walker interfaces ----------
 
@@ -217,25 +173,8 @@ sem understand_message.message is "A person's message to a social-services navig
 
 # ---------- async: narrate ----------
 
-"""Short localized narration of results the engine already computed."""
-obj Narration {
-    has message: str = "",
-        chips: list[str] = [];
-}
+"""Two or three warm, plain sentences for a person who asked a social-services navigator for help, written only from pre-computed facts: acknowledge the need in one clause, name the first step's program by its full name and what to do, and end with the follow-up question if one is given. The facts are authoritative: add no program, office, eligibility claim, promise, number or phone number that is not in them, and offer nothing yourself. The person's own words are deliberately not provided. No markdown."""
+def narrate_turn(language: str, facts: str) -> str by narrate_pool();
 
-sem Narration.message is "Two or three warm, plain sentences in the target language: acknowledge the situation in one clause, name the first program to contact and why, and end with the follow-up question if one is given. No new facts, programs, numbers or phone numbers beyond those in `facts`. No markdown.";
-sem Narration.chips is "The follow-up suggestions translated into the target language, same count and order as given. Return them unchanged if the target language is English. Keep program names (SNAP, WIC, Medicaid, Section 8) as they are.";
-
-"""Write the reply for a social-services navigator from pre-computed facts. The facts are authoritative: do not add programs, eligibility claims, numbers or phone numbers that are not in them. The person's own words are deliberately not provided."""
-def narrate_turn(language: str, facts: str, chips: list[str]) -> Narration by narrate_pool();
-
-sem narrate_turn.language is "Language to write in, as 'Name (code)', e.g. 'Tamil (ta)'. If 'auto', write in plain English.";
-sem narrate_turn.facts is "Engine output: matched programs with reasons, the first step, and the follow-up question. Authoritative.";
-sem narrate_turn.chips is "Follow-up suggestion chips in English to translate.";
-
-"""Same contract as narrate_turn, served by the polyglot pool for long-tail languages."""
-def narrate_turn_polyglot(language: str, facts: str, chips: list[str]) -> Narration by polyglot_pool();
-
-sem narrate_turn_polyglot.language is "Language to write in, as 'Name (code)', e.g. 'Tigrinya (ti)', 'Kurdish (Sorani) (ckb)'. If 'auto', write in plain English.";
-sem narrate_turn_polyglot.facts is "Engine output: matched programs with reasons, the first step, and the follow-up question. Authoritative.";
-sem narrate_turn_polyglot.chips is "Follow-up suggestion chips in English to translate.";
+sem narrate_turn.language is "Language to write in, as 'Name (code)', e.g. 'English (en)'.";
+sem narrate_turn.facts is "Engine output: matched programs, the first step, and the follow-up question. Authoritative.";

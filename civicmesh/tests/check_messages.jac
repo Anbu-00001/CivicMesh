@@ -31,6 +31,8 @@ with entry {
     keys = required_keys();
     fails: list = [];
     langs = sorted([c for c in cat.keys() if c != "en"]);
+    # With no catalogs loaded every loop below is empty and would pass.
+    if len(langs) < 60 { fails.append("only " + str(len(langs)) + " catalogs loaded besides English"); }
     for code in langs {
         t = cat[code];
         for k in keys {
@@ -48,6 +50,12 @@ with entry {
             if str(en[k]).count("**") != v.count("**") {
                 fails.append(code + ": bold markers differ in " + k);
             }
+        }
+        # 988's text line is in English and Spanish only, so every other catalog
+        # says to call, and which English word gets a free interpreter. Copying
+        # the English sentence would send people to a line that can't read them.
+        if code != "es" and not re.search("[\"“„«「『][A-Z][A-Za-z ]+[\"”“»」』]", str(t.get("r.crisis_net", ""))) {
+            fails.append(code + ": r.crisis_net doesn't say which word to tell 988 for an interpreter");
         }
         extra = [k for k in t.keys() if not k.startswith("_") and k not in en];
         if extra { fails.append(code + ": keys not in en.json: " + ", ".join(extra)); }

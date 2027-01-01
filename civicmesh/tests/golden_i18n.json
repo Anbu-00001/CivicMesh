@@ -664,6 +664,166 @@
     "category": "food"
    },
    "_note": "inflected Somali (baahanahay) still identified"
+  },
+  {
+   "text": "Мне патрэбна ежа для дзяцей, няма грошай",
+   "expect": {
+    "language": "be"
+   },
+   "_note": "These 25 tell close relatives apart (Belarusian/Ukrainian, Macedonian/Serbian, Kyrgyz/Kazakh/Mongolian, Tajik/Uzbek, Cebuano/Tagalog, Malay/Indonesian). Machine-written."
+  },
+  {
+   "text": "У мяне няма дзе жыць, мяне высяляюць",
+   "expect": {
+    "language": "be"
+   }
+  },
+  {
+   "text": "Я згубіў працу",
+   "expect": {
+    "language": "be"
+   }
+  },
+  {
+   "text": "Я втратила роботу і не маю грошей",
+   "expect": {
+    "language": "uk",
+    "category": "money"
+   }
+  },
+  {
+   "text": "Немам пари за храна, сакам помош",
+   "expect": {
+    "language": "mk",
+    "category": "food"
+   }
+  },
+  {
+   "text": "Јас сум без работа и немам каде да живеам",
+   "expect": {
+    "language": "mk"
+   }
+  },
+  {
+   "text": "Ми треба лекар, немам осигурување",
+   "expect": {
+    "language": "mk",
+    "category": "healthcare"
+   }
+  },
+  {
+   "text": "Треба ми лекар, немам осигурање",
+   "expect": {
+    "language": "sh",
+    "category": "healthcare"
+   }
+  },
+  {
+   "text": "Ја сам без посла и немам где да живим",
+   "expect": {
+    "language": "sh"
+   }
+  },
+  {
+   "text": "Мага жардам керек, балдарыма тамак жок",
+   "expect": {
+    "language": "ky"
+   }
+  },
+  {
+   "text": "Бизди үйдөн чыгарып жатышат",
+   "expect": {
+    "language": "ky"
+   }
+  },
+  {
+   "text": "Мен жумушумдан айрылдым, акча жок",
+   "expect": {
+    "language": "ky"
+   }
+  },
+  {
+   "text": "Бізді пәтерден шығарып жатыр",
+   "expect": {
+    "language": "kk",
+    "category": "housing"
+   }
+  },
+  {
+   "text": "Надад хоол хэрэгтэй",
+   "expect": {
+    "language": "mn"
+   }
+  },
+  {
+   "text": "Биднийг байрнаас гаргаж байна",
+   "expect": {
+    "language": "mn"
+   }
+  },
+  {
+   "text": "Ба ман хӯрок лозим аст",
+   "expect": {
+    "language": "tg"
+   }
+  },
+  {
+   "text": "Моро аз хона пеш карданд",
+   "expect": {
+    "language": "tg"
+   }
+  },
+  {
+   "text": "Ман кор надорам, пул надорам",
+   "expect": {
+    "language": "tg"
+   }
+  },
+  {
+   "text": "Менга ёрдам керак, болаларимга овқат йўқ",
+   "expect": {
+    "language": "uz"
+   }
+  },
+  {
+   "text": "Wala koy kwarta para sa abang sa balay",
+   "expect": {
+    "language": "ceb",
+    "category": "housing"
+   }
+  },
+  {
+   "text": "Nawad-an ko og trabaho, unsa akong buhaton",
+   "expect": {
+    "language": "ceb"
+   }
+  },
+  {
+   "text": "Nawalan ako ng trabaho, ano ang gagawin ko",
+   "expect": {
+    "language": "tl"
+   }
+  },
+  {
+   "text": "Saya perlukan makanan untuk anak-anak saya",
+   "expect": {
+    "language": "ms",
+    "category": "food"
+   }
+  },
+  {
+   "text": "Saya perlu jumpa doktor, tiada insurans",
+   "expect": {
+    "language": "ms",
+    "category": "healthcare"
+   }
+  },
+  {
+   "text": "Saya perlu dokter, tidak ada asuransi",
+   "expect": {
+    "language": "id",
+    "category": "healthcare"
+   }
   }
  ]
 }

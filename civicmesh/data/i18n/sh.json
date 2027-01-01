@@ -156,5 +156,11 @@
   "ui.privacy_2": "Vaša poruka se čita na ovom serveru da bi se pronašli programi. Ne čuva se: čuvamo samo ono što je sistem razumio (vrstu pomoći, hitnost, veličinu domaćinstva, prihod).",
   "ui.privacy_3": "Vaše riječi se ne šalju nijednom AI modelu. Neobavezni sažetak i prijevod pišu se iz odgovora sistema (nazivi programa, telefoni, sljedeći korak), a ne iz onoga što ste napisali.",
   "ui.privacy_4": "Na krizne poruke (samoozljeđivanje, zlostavljanje) odgovara fiksni kod.",
-  "ui.privacy_5": "Vaš slučaj se čuva dok ga ne izbrišete, ili 30 dana nakon vaše posljednje poruke. Bez reklama, bez praćenja, bez prodaje."
+  "ui.privacy_5": "Vaš slučaj se čuva dok ga ne izbrišete, ili 30 dana nakon vaše posljednje poruke. Bez reklama, bez praćenja, bez prodaje.",
+  "r.why": "**Zašto baš ovaj:** {reason}",
+  "why.situation": "Namijenjen je situacijama poput vaše.",
+  "why.income": "Vaš prihod izgleda dovoljno nizak.",
+  "why.age": "Vaše godine odgovaraju.",
+  "why.children": "Namijenjen je porodicama s djecom.",
+  "why.no_limit": "Nema ograničenja prihoda."
 }

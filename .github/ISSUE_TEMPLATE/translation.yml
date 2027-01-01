@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you. CivicMesh's answers in 50 languages were drafted by machine, and people in crisis read them.
+        Thank you. CivicMesh's answers in every language but English were drafted by machine, and people in crisis read them.
         A native speaker's eye is the most useful contribution this project can get.
         `python3 civicmesh/tools/review_sheet.py <code>` prints every string side by side, safety-critical ones first.
   - type: input

@@ -156,5 +156,11 @@
   "ui.privacy_2": "Vaše zpráva se na tomto serveru čte, aby se našly programy. Neukládá se: uchováváme jen to, čemu systém porozuměl (druh pomoci, naléhavost, velikost domácnosti, příjem).",
   "ui.privacy_3": "Vaše slova se neposílají žádnému modelu AI. Volitelné shrnutí a překlad vznikají z odpovědi systému (názvy programů, telefony, další krok), ne z toho, co jste napsali.",
   "ui.privacy_4": "Na krizové zprávy (sebepoškozování, týrání) odpovídá pevný kód.",
-  "ui.privacy_5": "Váš případ se uchovává, dokud ho nesmažete, nebo 30 dní po vaší poslední zprávě. Žádná reklama, žádné sledování, žádný prodej."
+  "ui.privacy_5": "Váš případ se uchovává, dokud ho nesmažete, nebo 30 dní po vaší poslední zprávě. Žádná reklama, žádné sledování, žádný prodej.",
+  "r.why": "**Proč právě tento:** {reason}",
+  "why.situation": "Je určen pro situace, jako je ta vaše.",
+  "why.income": "Váš příjem se zdá dostatečně nízký.",
+  "why.age": "Váš věk vyhovuje.",
+  "why.children": "Je pro rodiny s dětmi.",
+  "why.no_limit": "Nemá žádný příjmový limit."
 }

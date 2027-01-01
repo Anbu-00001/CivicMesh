@@ -186,9 +186,35 @@ def retired_models() -> list:
     return [m for m, (until, _) in list(_RETIRED.items()) if until > now]
 
 
+class ModelRetired(RuntimeError):
+    """A model that is no longer on the provider's list (cmguard/models.py)."""
+    status_code = 410
+
+
+def retire(model: str, seconds: float) -> None:
+    """Skip a model without asking it: the provider's own list says it is gone."""
+    if model not in retired_models():
+        telemetry.count("model_retired:" + model)
+    _RETIRED[model] = (time.time() + seconds, ModelRetired(model + " is not on the provider's model list"))
+
+
+def unretire(model: str) -> None:
+    _RETIRED.pop(model, None)
+
+
 def _gone(exc) -> bool:
     """The provider says the model doesn't exist (404) or was retired (410)."""
     return getattr(exc, "status_code", None) in (404, 410)
+
+
+# When the provider last turned our key down, and when a call last worked. An
+# operator has to replace the key; nothing in the app can.
+_KEY = {"refused": 0.0, "worked": 0.0}
+
+
+def key_refused() -> bool:
+    """For RETIRE_S at most, in case the provider was the one that was wrong."""
+    return _KEY["refused"] > _KEY["worked"] and time.time() - _KEY["refused"] < RETIRE_S
 
 
 def _check_retired(model: str) -> None:
@@ -246,6 +272,10 @@ def _settle(budget: ModelBudget, model: str, ok: bool, exc, tokens: int, est: in
         telemetry.count("model_error:" + model.split("/")[-1] + ":" + failure_kind(exc))
     gone = (not ok) and exc is not None and _gone(exc)
     slow_lead = (not ok) and exc is not None and _timed_out(exc) and _has_fallback(model)
+    if ok:
+        _KEY["worked"] = time.time()
+    elif getattr(exc, "status_code", None) in (401, 403):
+        _KEY["refused"] = time.time()
     if ok:
         _SLOW.pop(model, None)
     elif exc is not None and _timed_out(exc):

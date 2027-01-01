@@ -185,7 +185,7 @@ def:pub LandingPage(on_start: Any, platform: Any = None) -> JsxElement {
                     "margin": "0 auto 38px",
                     "fontWeight": "400"
                 }}>
-                    {("A rules engine on a graph that routes people in crisis — single mothers, immigrant families, elderly tenants — to the housing, food, healthcare, legal aid, cash and child care help they qualify for, and shows exactly why. Seven Jac walkers run it; AI only translates and summarizes after the answer is on screen. Answers in 51 languages from machine-drafted text (not yet checked by native speakers), machine translation for 34 more, and an interpreter card for 26 that machines can't translate yet." if show_about else "Tell us what's going on, in your own words and your own language. You'll see the help you may qualify for (food, housing, health care, legal aid, cash, child care) and the first step for each. It's free, and you don't need to give your name.")}
+                    {("A rules engine on a graph that routes people in crisis — single mothers, immigrant families, elderly tenants — to the housing, food, healthcare, legal aid, cash and child care help they qualify for, and shows exactly why. Seven Jac walkers run it; No AI model is needed for an answer. The whole answer comes in the person's language from machine-drafted text (not yet checked by native speakers), and languages without that text get an interpreter card." if show_about else "Tell us what's going on, in your own words and your own language. You'll see the help you may qualify for (food, housing, health care, legal aid, cash, child care) and the first step for each. It's free, and you don't need to give your name.")}
                 </p>
 
                 <div style={{"display": "flex", "justifyContent": "center", "alignItems": "center", "gap": "16px", "marginBottom": "56px", "flexWrap": "wrap"}}>
@@ -267,9 +267,9 @@ def:pub LandingPage(on_start: Any, platform: Any = None) -> JsxElement {
                     "gap": "14px"
                 }}>
                     {renderStatTile((str(platform["programs"]) if platform else "–"), "Programs scored per turn", "Federal + national programs · 2026 poverty & HUD limits by household size", "#FFE500")}
-                    {renderStatTile((str(platform["languages_native"]) if (platform and platform["languages_native"]) else "51"), "Languages answered natively", ("Whole answer composed from reviewed templates · " + (str(platform["languages_routed"]) if platform else "75") + " routed without an LLM"), "#00FF88")}
+                    {renderStatTile((str(platform["languages_native"]) if (platform and platform["languages_native"]) else "–"), "Languages with a whole answer", "Machine-drafted, and not yet checked by native speakers: the app says so under each answer", "#00FF88")}
                     {renderStatTile(((str(platform["stats"]["engine_ms_p50"]) + " ms") if (platform and Number(platform["stats"]["turns"]) > 0) else "< 1 s"), "Median engine time per turn", ((str(platform["stats"]["turns"]) + " live turns since last restart") if (platform and Number(platform["stats"]["turns"]) > 0) else "Answer on screen before any LLM call"), "#4488FF")}
-                    {renderStatTile("1", "LLM call per turn", "Async narration with a facts guard — never on the critical path", "#FF88AA")}
+                    {renderStatTile("0", "AI models in the answer", "The rules engine writes all of it. A short AI summary is optional and comes after", "#FF88AA")}
                 </div>
             </section>
 
@@ -334,7 +334,7 @@ def:pub LandingPage(on_start: Any, platform: Any = None) -> JsxElement {
                         "position": "relative",
                         "zIndex": "1"
                     }}>
-                        {renderWalkerCard(1, "Intake",      "Identifies the language and need in 75 languages with evidence spans; an LLM only if nothing routes (3.5 s cap)", "#FFE500", "-3deg")}
+                        {renderWalkerCard(1, "Intake",      "Identifies the language and need in 75 languages with evidence spans, without a model", "#FFE500", "-3deg")}
                         {renderWalkerCard(2, "Eligibility", "Scores every program with effective-dated 2026 rules, an explainable score and rough approval odds; writes eligible_for edges", "#4488FF", "2deg")}
                         {renderWalkerCard(3, "Navigation",  "Orders the plan by Smith's rule, merges shared documents, persists ApplicationNodes",   "#00FF88", "-2deg")}
                         {renderWalkerCard(4, "Pathfinder",  "Yen k-shortest expected-cost routes over leads_to edges",      "#FFB344", "3deg")}
@@ -444,8 +444,7 @@ def:pub LandingPage(on_start: Any, platform: Any = None) -> JsxElement {
             >
                 <span>
                     Built on <span style={{"color": "rgba(255,229,0,0.7)", "fontWeight": "500"}}>Jac</span>
-                    · Powered by <span style={{"color": "rgba(0,255,136,0.7)", "fontWeight": "500"}}>NVIDIA NIM</span>
-                    · narration only
+                    · no AI model needed for an answer
                 </span>
                 {show_about and <span>
                     JacHacks Spring 2026

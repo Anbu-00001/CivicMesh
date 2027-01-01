@@ -25,6 +25,19 @@
   "r.safety": "84b8ef8baf871868",
   "ui.safety_danger": "72ddd1d784268892"
  },
+ "be": {
+  "opt.s_child": "861c1e441e88100e",
+  "opt.s_danger": "d1dc1bf1729589a7",
+  "opt.s_hurt": "f00c0dadc0c66656",
+  "opt.s_safe": "22982996cfaecbab",
+  "opt.s_suicide": "0b767c74674a7b59",
+  "q.safety": "78084e3a0e33d6fd",
+  "r.crisis_net": "0f38aa174a04bc76",
+  "r.emergency": "fc10e9a5120b01c2",
+  "r.more_lines": "e03d2bdde6e5aaa2",
+  "r.safety": "5c04b192765aa67d",
+  "ui.safety_danger": "05fd67872819f30f"
+ },
  "bg": {
   "opt.s_child": "f3b99d28f002525e",
   "opt.s_danger": "bd215c65ff602df0",
@@ -50,6 +63,32 @@
   "r.more_lines": "2c4d3abed8382dbf",
   "r.safety": "2607dc027a1dfa74",
   "ui.safety_danger": "bff1a98755890f7d"
+ },
+ "ceb": {
+  "opt.s_child": "0e02679cf50c4026",
+  "opt.s_danger": "3f0da15f97adbafc",
+  "opt.s_hurt": "69e03884c07904f7",
+  "opt.s_safe": "6125b8d469ed5712",
+  "opt.s_suicide": "37e4cedde0ea592f",
+  "q.safety": "e4705cd111d45059",
+  "r.crisis_net": "f55240a8a229cfbe",
+  "r.emergency": "70c1c0c69cc9634d",
+  "r.more_lines": "e97ef7eb65b011e7",
+  "r.safety": "12b6aaf21a2d457c",
+  "ui.safety_danger": "4725954d0f351985"
+ },
+ "ckb": {
+  "opt.s_child": "a82e71a6b24308a9",
+  "opt.s_danger": "404c49a76b18117d",
+  "opt.s_hurt": "dbeed4d27bee9417",
+  "opt.s_safe": "aba62772c74697b9",
+  "opt.s_suicide": "95463cd1dd2ba2ad",
+  "q.safety": "1c75809a4fe06902",
+  "r.crisis_net": "51295665d8dda728",
+  "r.emergency": "d2888ab2da269cd5",
+  "r.more_lines": "b749ebedf1b0974d",
+  "r.safety": "0fdc9e2ab4f61b31",
+  "ui.safety_danger": "e955ce27429c4071"
  },
  "cs": {
   "opt.s_child": "b7f1e8b047cc5e07",
@@ -155,6 +194,19 @@
   "r.safety": "8caf8482b34e3bf1",
   "ui.safety_danger": "1e5547744c577309"
  },
+ "he": {
+  "opt.s_child": "7dd26dea323389a2",
+  "opt.s_danger": "9853c749aaacf0e8",
+  "opt.s_hurt": "80e525e277fe8a01",
+  "opt.s_safe": "073eb559295a6cab",
+  "opt.s_suicide": "2e8fac99edeec362",
+  "q.safety": "450e1dcde9aa4cb8",
+  "r.crisis_net": "0fe49ac0f20777d5",
+  "r.emergency": "7bf22ad10498f844",
+  "r.more_lines": "6a609d372ba381f0",
+  "r.safety": "cc50e6a7e1007463",
+  "ui.safety_danger": "ba505e694022a7d6"
+ },
  "hi": {
   "opt.s_child": "8b0bb8666c9c5ddf",
   "opt.s_danger": "4b9838ebbbcee07e",
@@ -167,6 +219,19 @@
   "r.more_lines": "ab804a4628b04fc5",
   "r.safety": "3fba86255ed5978f",
   "ui.safety_danger": "a65710d0211cac6d"
+ },
+ "hi-Latn": {
+  "opt.s_child": "578cc13a9739fa84",
+  "opt.s_danger": "11a5e5e336e7a1ec",
+  "opt.s_hurt": "afde39fc9f496612",
+  "opt.s_safe": "f3b81814199e414d",
+  "opt.s_suicide": "9d6a3ec8c965ee6c",
+  "q.safety": "57a1c38f73b28a2f",
+  "r.crisis_net": "7588552d4821820d",
+  "r.emergency": "e91514e972543d51",
+  "r.more_lines": "9246a4bea566843e",
+  "r.safety": "42c599bb9cffd8ce",
+  "ui.safety_danger": "19919b6aa2be3946"
  },
  "hmn": {
   "opt.s_child": "a7ccd6607a733700",
@@ -259,6 +324,32 @@
   "r.safety": "2251abbff05b39c5",
   "ui.safety_danger": "3ee2e7c008b386c5"
  },
+ "ka": {
+  "opt.s_child": "9b86d5ba0b943fec",
+  "opt.s_danger": "6ee4995a3563cc83",
+  "opt.s_hurt": "32c2a584ea2f4acf",
+  "opt.s_safe": "e2b97892e0827729",
+  "opt.s_suicide": "2536e4260f0f932b",
+  "q.safety": "99238ceb6277a730",
+  "r.crisis_net": "2f1d98dd57c2b885",
+  "r.emergency": "ad08c8353bfed0ef",
+  "r.more_lines": "5ce67ba023b01e69",
+  "r.safety": "17086db38ec8576f",
+  "ui.safety_danger": "7ea327946e7f563b"
+ },
+ "kk": {
+  "opt.s_child": "4f4d112e6e8c1b41",
+  "opt.s_danger": "b192b3af9f73322c",
+  "opt.s_hurt": "4376d6b6e8f69086",
+  "opt.s_safe": "dce634446277f70b",
+  "opt.s_suicide": "893518a5f9e97997",
+  "q.safety": "202a83b008105bed",
+  "r.crisis_net": "851da3dd1aa2bcbc",
+  "r.emergency": "81dc3040695fd356",
+  "r.more_lines": "687c7378078367da",
+  "r.safety": "fa391835422bed6e",
+  "ui.safety_danger": "5a1aba872e45c8b8"
+ },
  "km": {
   "opt.s_child": "5a48577d731d4a0d",
   "opt.s_danger": "023c8d8792e72d73",
@@ -272,6 +363,19 @@
   "r.safety": "4ec36b403290f8eb",
   "ui.safety_danger": "b9adbd79fb146036"
  },
+ "kn": {
+  "opt.s_child": "f4babaae33ff2d7b",
+  "opt.s_danger": "07b2e6343f067558",
+  "opt.s_hurt": "5b07c23a443afff2",
+  "opt.s_safe": "8010a92d54c66a18",
+  "opt.s_suicide": "5a8d8679178bddf0",
+  "q.safety": "0947832362a77259",
+  "r.crisis_net": "dfb7741680c2bbac",
+  "r.emergency": "dad42a1ac1f3db10",
+  "r.more_lines": "fed246a208e23ff1",
+  "r.safety": "e7fe9efe7c0639a5",
+  "ui.safety_danger": "21ad62b1d6d885c6"
+ },
  "ko": {
   "opt.s_child": "7f3737712e27552c",
   "opt.s_danger": "d32d6e84dda29dc0",
@@ -284,6 +388,19 @@
   "r.more_lines": "ed44c8d59c20861d",
   "r.safety": "cddda7027f75d044",
   "ui.safety_danger": "560c8b5b923d6437"
+ },
+ "ky": {
+  "opt.s_child": "f0e8552d2df09c41",
+  "opt.s_danger": "f93cad350ebddfd5",
+  "opt.s_hurt": "9d018e29cca1bc7f",
+  "opt.s_safe": "13d5aa70312b5b01",
+  "opt.s_suicide": "42165052d857be31",
+  "q.safety": "ba7c0f14171dbc21",
+  "r.crisis_net": "6e53b0759107182d",
+  "r.emergency": "6d43697c7a86ca02",
+  "r.more_lines": "02bdbaeec377e1c6",
+  "r.safety": "88ec67b1a25e1f48",
+  "ui.safety_danger": "e7c33210d1f74b52"
  },
  "lo": {
   "opt.s_child": "d204fe99d27002b9",
@@ -324,6 +441,19 @@
   "r.safety": "671195934aca51e4",
   "ui.safety_danger": "c2e482e11bfbd676"
  },
+ "mk": {
+  "opt.s_child": "ceb96d99d91007f8",
+  "opt.s_danger": "214edad8253ca302",
+  "opt.s_hurt": "b849d2d4c61f973d",
+  "opt.s_safe": "b64c45041ce1724a",
+  "opt.s_suicide": "1a0594744c6cb162",
+  "q.safety": "be069b2130d0de50",
+  "r.crisis_net": "c908a0422f79e078",
+  "r.emergency": "1fd33e807c8efa88",
+  "r.more_lines": "26bd95408fd40f10",
+  "r.safety": "19fb5fd67b099c5b",
+  "ui.safety_danger": "87430eddf83ad57b"
+ },
  "ml": {
   "opt.s_child": "e1b1032617d8b943",
   "opt.s_danger": "267df6a666e7c68c",
@@ -336,6 +466,45 @@
   "r.more_lines": "66aa75663313e580",
   "r.safety": "2539473b1b34bded",
   "ui.safety_danger": "74bc54cecf40b694"
+ },
+ "mn": {
+  "opt.s_child": "70d20470d484e1f7",
+  "opt.s_danger": "9751efd9451e5033",
+  "opt.s_hurt": "b6ed7316354c81fb",
+  "opt.s_safe": "cc219581823451a5",
+  "opt.s_suicide": "dbcf8b581cd72329",
+  "q.safety": "93c99a86cce29031",
+  "r.crisis_net": "bcd08009bea00bb6",
+  "r.emergency": "0ff7aeb9c3b8aa88",
+  "r.more_lines": "68bf2d7713df4aa3",
+  "r.safety": "94329f80aff2b0f9",
+  "ui.safety_danger": "a5bef021dc48375e"
+ },
+ "mr": {
+  "opt.s_child": "8a4c013fa90b8303",
+  "opt.s_danger": "1a14a48d7a472837",
+  "opt.s_hurt": "b6d21681986f9448",
+  "opt.s_safe": "bdfe321ddf808343",
+  "opt.s_suicide": "c3c1e189878edc31",
+  "q.safety": "3e06621f2c3e15e3",
+  "r.crisis_net": "9f60a16b5bcd4a75",
+  "r.emergency": "a498e4f7432f9b89",
+  "r.more_lines": "dbd8d524687d1e72",
+  "r.safety": "63f01f02301e62c4",
+  "ui.safety_danger": "f6e62d9ecb33e399"
+ },
+ "ms": {
+  "opt.s_child": "1ad54cd2e29ad594",
+  "opt.s_danger": "d3f8efe08ae5a119",
+  "opt.s_hurt": "5c164ddca65e050d",
+  "opt.s_safe": "ee8029efd6b115cb",
+  "opt.s_suicide": "e2822a5d2a067f1a",
+  "q.safety": "4b0deb5d08c4bb1e",
+  "r.crisis_net": "86a479f20958edd5",
+  "r.emergency": "210c3b7fd2d69729",
+  "r.more_lines": "28c01ace4231648f",
+  "r.safety": "1185d22d393dde47",
+  "ui.safety_danger": "e7f58f39bbd2b2b7"
  },
  "my": {
   "opt.s_child": "a3f67c83ec58e67e",
@@ -467,6 +636,19 @@
   "r.safety": "ce86e17734aa12f5",
   "ui.safety_danger": "83c5ed1ef52acf18"
  },
+ "si": {
+  "opt.s_child": "feb003cfb099796f",
+  "opt.s_danger": "02e9423649599dba",
+  "opt.s_hurt": "e4ebc9562f6e4681",
+  "opt.s_safe": "919e42eb405dc137",
+  "opt.s_suicide": "608a4f957301a396",
+  "q.safety": "b0214f7ff550737b",
+  "r.crisis_net": "1b22cd64da299d37",
+  "r.emergency": "5d2beb6560e4eac5",
+  "r.more_lines": "f1cb0525256c292e",
+  "r.safety": "240f1928715237f3",
+  "ui.safety_danger": "ea0b3743063ccdfe"
+ },
  "sk": {
   "opt.s_child": "894bd52a3634f0a4",
   "opt.s_danger": "ce3a93472a6bb1c6",
@@ -544,6 +726,19 @@
   "r.more_lines": "5c102b68cca5d545",
   "r.safety": "89272e6ddc674944",
   "ui.safety_danger": "479d3fae62f42dc4"
+ },
+ "tg": {
+  "opt.s_child": "921a3c73ee072214",
+  "opt.s_danger": "fae24e5890fcb417",
+  "opt.s_hurt": "431faf4390859145",
+  "opt.s_safe": "4ab5b3a5898ec506",
+  "opt.s_suicide": "443c23a33943ecb3",
+  "q.safety": "dae7fcbff2874b62",
+  "r.crisis_net": "c304af3549ff21ae",
+  "r.emergency": "e7c4d2fd8e3c703e",
+  "r.more_lines": "b4464f4d01ec7f6e",
+  "r.safety": "d90aac9201c8c06f",
+  "ui.safety_danger": "2b17abd7ac052ef7"
  },
  "th": {
   "opt.s_child": "6f00b014aefc8bd2",
@@ -623,6 +818,19 @@
   "r.safety": "407af2849608309f",
   "ui.safety_danger": "9ed35d4cfc05fb7f"
  },
+ "uz": {
+  "opt.s_child": "7b70de28e7820bb0",
+  "opt.s_danger": "55190a6166a18b4d",
+  "opt.s_hurt": "806c827960795fc4",
+  "opt.s_safe": "f1d83c83c9602224",
+  "opt.s_suicide": "f73828f048b317ee",
+  "q.safety": "e7458201c391199d",
+  "r.crisis_net": "8f6e0bd671541c98",
+  "r.emergency": "4ebdb46d5aa042e3",
+  "r.more_lines": "59da6422e0a9b12c",
+  "r.safety": "ee2073d3442d4004",
+  "ui.safety_danger": "610e797efa7b2c11"
+ },
  "vi": {
   "opt.s_child": "833bb8c1771bf9a6",
   "opt.s_danger": "10a16afaa25234d6",
@@ -635,6 +843,32 @@
   "r.more_lines": "091231acd0453f74",
   "r.safety": "d412c6a170fb6303",
   "ui.safety_danger": "4b8177aa4e30d0a7"
+ },
+ "yi": {
+  "opt.s_child": "cc7aa0d6179a6686",
+  "opt.s_danger": "2139550e95af6c80",
+  "opt.s_hurt": "5185d5cd7eb47a86",
+  "opt.s_safe": "1b139f91d1512e87",
+  "opt.s_suicide": "2ad1b3f2d24fca6a",
+  "q.safety": "0d3447088607cd23",
+  "r.crisis_net": "6bc032f9173c0542",
+  "r.emergency": "c1f07a57acb9fe1f",
+  "r.more_lines": "5cb94b5d84c6a00a",
+  "r.safety": "512b787f0a012d50",
+  "ui.safety_danger": "72e37c0797f803a5"
+ },
+ "yo": {
+  "opt.s_child": "1232f04bd8c31f26",
+  "opt.s_danger": "c41ea49ab5f3b63a",
+  "opt.s_hurt": "35e4de76fb0aec4e",
+  "opt.s_safe": "a87783588edc70c8",
+  "opt.s_suicide": "ebe9dae814c155ed",
+  "q.safety": "b9d5348db1bafbb3",
+  "r.crisis_net": "19bdde17dbf300d2",
+  "r.emergency": "6424bf20658d0af1",
+  "r.more_lines": "a526054de5507a54",
+  "r.safety": "b62bbdd781695506",
+  "ui.safety_danger": "5513f38d5e3e004b"
  },
  "yue": {
   "opt.s_child": "033aea89eb7b614d",

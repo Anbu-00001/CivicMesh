@@ -14,12 +14,14 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from cmguard import tokens  # noqa: E402
 from cmguard import budget as budget_mod  # noqa: E402
+from cmguard import models as models_mod  # noqa: E402
 from cmguard.budget import ModelBudget, ModelBudgetExceeded, estimate_tokens, guard  # noqa: E402
 from cmguard.clientip import client_ip  # noqa: E402
 from cmguard.config import BudgetConfig, parse_rate  # noqa: E402
@@ -286,6 +288,138 @@ class Budget(unittest.TestCase):
         self.assertEqual(estimate_tokens({"messages": [{"content": "x" * 400}], "max_tokens": 100}), 200)
 
 
+class HostedModels(unittest.TestCase):
+    """Two models retired in one week and nobody noticed for a month (2026-11)."""
+
+    def setUp(self):
+        self.env = dict(os.environ)
+        for name in [*models_mod.KEYS.values(), *models_mod.OVERRIDES.values()]:
+            os.environ.pop(name, None)
+        os.environ["NVIDIA_NIM_API_KEY"] = "nvapi-test"
+        budget_mod._RETIRED.clear()
+        budget_mod._KEY.update(refused=0.0, worked=0.0)
+        self.saved = dict(models_mod._STATE)
+        self.word_file, self.folder = models_mod.WORD_FILE, tempfile.TemporaryDirectory()
+        models_mod.WORD_FILE = os.path.join(self.folder.name, "models.state")
+        rows = [{"model": "nvidia_nim/x/one", "name": "One"}, {"model": "nvidia_nim/x/two", "name": "Two"}]
+        models_mod._STATE.update(checked=0.0, gone=set(), said="", word="", table={
+            "summary": [{"model": "groq/fast", "name": "Fast"}] + rows, "translate": rows})
+
+    def tearDown(self):
+        os.environ.clear()
+        os.environ.update(self.env)
+        budget_mod._RETIRED.clear()
+        budget_mod._KEY.update(refused=0.0, worked=0.0)
+        models_mod.WORD_FILE = self.word_file
+        self.folder.cleanup()
+        models_mod._STATE.clear()
+        models_mod._STATE.update(self.saved)
+
+    def test_a_retired_model_is_skipped_before_anyone_asks_it(self):
+        self.assertEqual(models_mod.usable("summary"), ["nvidia_nim/x/one", "nvidia_nim/x/two"])  # no Groq key, so not Groq's
+        self.assertEqual(models_mod.refresh({"x/two", "x/other"}), ["nvidia_nim/x/one"])
+        self.assertEqual(models_mod.usable("summary"), ["nvidia_nim/x/two"])
+        st = models_mod.status()
+        self.assertEqual((st["state"], st["gone"], st["summary"]), ("reduced", ["One"], ["Two"]))
+        asked = []
+        call = guard(lambda **kw: asked.append(kw["model"]) or {"usage": {}}, ModelBudget(BudgetConfig()))
+        with self.assertRaises(Exception) as err:
+            call(model="nvidia_nim/x/one", messages=[])
+        self.assertEqual(err.exception.status_code, 410)
+        self.assertEqual(asked, [])
+
+    def test_every_model_gone_says_so_and_offers_nothing(self):
+        models_mod.refresh({"x/other"})
+        self.assertEqual(models_mod.status()["state"], "none")
+        self.assertFalse(models_mod.ready("summary"))
+        self.assertFalse(models_mod.ready("translate"))
+
+    def test_a_model_that_comes_back_is_used_again(self):
+        models_mod.refresh({"x/two"})
+        models_mod.refresh({"x/one", "x/two"})
+        self.assertEqual(models_mod.status()["state"], "ok")
+
+    def test_an_unreadable_list_changes_nothing(self):
+        models_mod.refresh({"x/two"})
+        real, models_mod.fetch_live = models_mod.fetch_live, lambda: None
+        try:
+            self.assertEqual(models_mod.refresh(), ["nvidia_nim/x/one"])
+        finally:
+            models_mod.fetch_live = real
+        self.assertEqual(models_mod.status()["state"], "reduced")
+
+    def test_no_key_is_off_not_broken(self):
+        del os.environ["NVIDIA_NIM_API_KEY"]
+        self.assertEqual(models_mod.status()["state"], "off")
+        self.assertFalse(models_mod.ready("summary"))
+
+    def test_a_refused_key_is_named(self):
+        class Refused(Exception):
+            status_code = 403
+
+        def provider(model="", **_kw):
+            if model == "bad":
+                raise Refused()
+            return {"usage": {}}
+        call = guard(provider, ModelBudget(BudgetConfig()))
+        with self.assertRaises(Refused):
+            call(model="bad", messages=[])
+        self.assertEqual(models_mod.status()["state"], "key_refused")
+        self.assertFalse(models_mod.ready("translate"))
+        # Only the app's process makes calls; /healthz is another process.
+        self.assertEqual(models_mod.shared_word(), "key_refused")
+        time.sleep(0.01)
+        call(model="good", messages=[])
+        self.assertEqual(models_mod.status()["state"], "ok")
+
+    def test_a_refusal_is_not_forever(self):
+        budget_mod._KEY.update(refused=time.time() - budget_mod.RETIRE_S - 1)
+        self.assertTrue(models_mod.ready("summary"))
+
+    def test_the_shared_word_is_one_of_ours_or_unknown(self):
+        self.assertEqual(models_mod.shared_word(), "unknown")
+        with open(models_mod.WORD_FILE, "w", encoding="utf-8") as f:
+            f.write("<script>anything else")
+        self.assertEqual(models_mod.shared_word(), "unknown")
+        models_mod.ready("summary")
+        self.assertEqual(models_mod.shared_word(), "ok")
+        models_mod.WORD_FILE = os.path.join(self.folder.name, "missing", "models.state")
+        models_mod._STATE["word"] = ""
+        self.assertTrue(models_mod.ready("summary"))  # no folder yet is no reason to stop
+
+    def test_the_operators_own_list_wins(self):
+        os.environ["CIVICMESH_LLM_MODELS"] = "openai/mine, nvidia_nim/x/two"
+        os.environ["OPENAI_API_KEY"] = "sk-test"
+        self.assertEqual(models_mod.pool("summary"), ["openai/mine", "nvidia_nim/x/two"])
+        self.assertEqual(models_mod.pool("translate"), ["nvidia_nim/x/one", "nvidia_nim/x/two"])
+
+    def test_a_shipped_model_writes_only_the_languages_someone_checked(self):
+        models_mod._STATE["table"] = {"summary": [{"model": "nvidia_nim/x/one", "languages": ["en"]}], "translate": []}
+        self.assertTrue(models_mod.ready("summary", "en"))
+        self.assertFalse(models_mod.ready("summary", "tl"))
+        self.assertFalse(models_mod.ready("translate", "om"))
+        self.assertEqual(models_mod.status()["state"], "ok")  # no translation model is the plan, not a fault
+
+    def test_an_operators_model_writes_any_language(self):
+        models_mod._STATE["table"] = {"summary": [{"model": "nvidia_nim/x/one", "languages": ["en"]}], "translate": []}
+        os.environ.update(CIVICMESH_POLYGLOT_MODELS="openai/mine", OPENAI_API_KEY="sk-test")
+        self.assertTrue(models_mod.ready("translate", "om"))
+        self.assertFalse(models_mod.ready("summary", "om"))
+
+    def test_the_shipped_list_survives_a_bad_month(self):
+        # Two models were all it took to lose the feature.
+        with open(models_mod.TABLE, encoding="utf-8") as f:
+            shipped = json.load(f)
+        rows = [r for r in shipped["summary"] if r["model"].startswith("nvidia_nim/")]
+        self.assertGreaterEqual(len(rows), 3)
+        for r in rows:
+            self.assertRegex(r["tested"], r"^20\d\d-\d\d-\d\d$")
+            self.assertEqual(r["languages"], ["en"])
+        self.assertEqual(shipped["translate"], [])
+        with open(os.path.join(os.path.dirname(models_mod.TABLE), "..", "jac.toml"), "rb") as f:
+            self.assertIn(tomllib.load(f)["plugins"]["byllm"]["model"]["default_model"], [r["model"] for r in rows])
+
+
 class Redaction(unittest.TestCase):
     def test_keys_and_env_values_are_removed(self):
         os.environ["NVIDIA_API_KEY"] = "nvapi-TESTSECRET-abcdef123456"
@@ -385,6 +519,159 @@ class Gateway(unittest.TestCase):
         self.assertTrue(json_shape_problem(deep, 12, 5000, 20000))
         self.assertTrue(json_shape_problem({"a": "x" * 30000}, 12, 5000, 20000))
         self.assertTrue(json_shape_problem({"a": list(range(10000))}, 12, 5000, 20000))
+
+
+class FakeJacScale:
+    """An ASGI app in jac-scale's place. It records what reaches it."""
+
+    def __init__(self, answer=None, delay_s=0.0):
+        self.seen, self.answer, self.delay_s = [], answer, delay_s
+
+    async def __call__(self, scope, receive, send):
+        import asyncio
+
+        body, more = b"", True
+        while more:
+            msg = await receive()
+            body, more = body + msg.get("body", b""), msg.get("more_body", False)
+        call = {"method": scope["method"], "path": scope["path"], "body": body, "headers": dict(scope["headers"])}
+        self.seen.append(call)
+        if self.delay_s:
+            await asyncio.sleep(self.delay_s)
+        status, headers, payload = (self.answer(call) if self.answer else None) or (200, {}, b'{"ok": true}')
+        await send({"type": "http.response.start", "status": status,
+                    "headers": [(b"content-type", b"application/json")] + [(k.encode(), v.encode()) for k, v in headers.items()]})
+        await send({"type": "http.response.body", "body": payload})
+
+    def paths(self):
+        return [c["path"] for c in self.seen]
+
+
+class WholeRequests(unittest.IsolatedAsyncioTestCase):
+    """Requests through the whole gateway, with a stand-in for jac-scale."""
+
+    def gateway(self, behind, jwt_secret="", **settings):
+        import asyncio
+
+        import httpx
+        from cmguard.config import GatewayConfig
+        from cmguard.gateway import Gateway as G
+
+        cfg = GatewayConfig()
+        for name, value in settings.items():
+            setattr(cfg, name, value)
+        g = G(cfg, jwt_secret=jwt_secret)
+        g._revoked, g.ready = {}, True
+        g.global_slots, g.model_slots, g.guest_slots = (asyncio.Semaphore(n) for n in (cfg.inflight_global, cfg.inflight_model, cfg.inflight_guest))
+        g.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=behind), base_url=cfg.upstream, follow_redirects=False)
+        self.addAsyncCleanup(g.client.aclose)
+        return g
+
+    async def ask(self, g, method, path, body=None, token="", ip="10.1.0.1"):
+        """(status, headers, body). `path` is what uvicorn hands over: already decoded once."""
+        raw = b"" if body is None else json.dumps(body).encode()
+        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(raw)).encode())]
+        if token:
+            headers.append((b"authorization", b"Bearer " + token.encode()))
+        out = {"body": b""}
+
+        async def receive():
+            return {"type": "http.request", "body": raw, "more_body": False}
+
+        async def send(msg):
+            if msg["type"] == "http.response.start":
+                out["status"], out["headers"] = msg["status"], {k.decode().lower(): v.decode() for k, v in msg["headers"]}
+            else:
+                out["body"] += msg.get("body", b"")
+
+        await g({"type": "http", "method": method, "path": path, "query_string": b"", "headers": headers, "client": (ip, 1234)}, receive, send)
+        return out["status"], out["headers"], out["body"]
+
+    async def test_an_encoded_path_reaches_nothing(self):
+        # "/graph%252Fdata" is decoded here to "/graph%2Fdata", which no rule
+        # matched, and once more behind the gateway, to "/graph/data".
+        behind = FakeJacScale()
+        g = self.gateway(behind)
+        for path in ("/graph%2Fdata", "/graph%2fdata", "/graph#", "/admin#x", "/admin%23", "/user%2Fme", "/graph?x", "/a\r\nb", "/a\x00b", "graph/data", "*"):
+            status, _, _ = await self.ask(g, "GET", path)
+            self.assertEqual(status, 404, path)
+        self.assertEqual(behind.seen, [])
+        for path in ("/", "/static/client.js", "/favicon-é.png"):
+            await self.ask(g, "GET", path)
+        self.assertEqual(len(behind.seen), 3)
+
+    async def test_a_login_cannot_be_renewed_past_delete(self):
+        # The page never renews a login, and jac-scale renewed one from its
+        # signature alone, so a copied login outlived Delete my data.
+        behind = FakeJacScale()
+        status, _, _ = await self.ask(self.gateway(behind), "POST", "/user/refresh-token", {"token": "abc.def.ghi"})
+        self.assertEqual((status, behind.seen), (404, []))
+
+    async def test_a_shared_address_waits_its_turn(self):
+        # Ten people at one library, all pressing Send at once.
+        import asyncio
+
+        g = self.gateway(FakeJacScale(delay_s=0.05), inflight_per_ip=3, queue_wait_s=5.0)
+        g._guest_token = "service"
+        got = await asyncio.gather(*(self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": f"food {i}"}) for i in range(10)))
+        self.assertEqual([r[0] for r in got], [200] * 10)
+        self.assertEqual(g.per_ip_guest.current("10.1.0.1"), 0)
+        # The wait has an end, and nobody at another address waits for it.
+        g = self.gateway(FakeJacScale(delay_s=0.6), inflight_per_ip=1, queue_wait_s=0.1)
+        g._guest_token = "service"
+        first = asyncio.ensure_future(self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "a"}))
+        await asyncio.sleep(0.05)
+        t0 = time.monotonic()
+        second, other = await asyncio.gather(self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "b"}),
+                                             self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "c"}, ip="10.1.0.2"))
+        self.assertEqual((second[0], other[0]), (503, 200))
+        self.assertLess(time.monotonic() - t0, 1.0)
+        self.assertEqual((await first)[0], 200)
+
+    async def test_answer_copies_leave_memory_on_time(self):
+        # PRIVACY.md: 3 seconds for a chat answer, 60 for a summary. A summary's
+        # copy used to keep every later chat copy, and nothing ran on a quiet server.
+        import asyncio
+
+        g = self.gateway(FakeJacScale(), dedup_ttl_s={"chat": 0.2, "model": 30.0})
+        await self.ask(g, "POST", "/walker/NarrateWalker", {"facts": "x"}, token="t")
+        await self.ask(g, "POST", "/walker/IntakeWalker", {"conversation": "something private"}, token="t")
+        self.assertEqual(len(g._recent), 2)
+        await asyncio.sleep(0.4)
+        self.assertEqual(len(g._recent), 1)
+
+    async def test_the_service_login_is_one_account(self):
+        # A login that failed made a new account on every try.
+        def answer(call):
+            return (500, {}, b"{}") if call["path"] == "/user/login" else None
+
+        behind = FakeJacScale(answer)
+        g = self.gateway(behind)
+        for _ in range(3):
+            self.assertEqual(await g._guest_login(), "")
+        made = {json.loads(c["body"])["identities"][0]["value"] for c in behind.seen if c["path"] == "/user/register"}
+        self.assertEqual(len(made), 1)
+
+    async def test_an_expired_service_login_is_renewed_at_once(self):
+        # The person who met the expiry got the 401.
+        def answer(call):
+            if call["path"] == "/user/login":
+                return 200, {}, b'{"data": {"token": "new"}}'
+            if call["path"].startswith("/walker/") and call["headers"].get(b"authorization") != b"Bearer new":
+                return 401, {}, b"{}"
+            return None
+
+        g = self.gateway(FakeJacScale(answer))
+        g._guest_token = "old"
+        status, _, _ = await self.ask(g, "POST", "/walker/GuestIntakeWalker", {"conversation": "food"})
+        self.assertEqual(status, 200)
+
+    def test_an_address_may_send_as_many_guest_turns_as_chat_turns(self):
+        # Guests are who sign-up turned away, often many people at one address.
+        from cmguard.config import GatewayConfig
+
+        rates = GatewayConfig().rates
+        self.assertGreaterEqual(rates["guest"]["ip"][0] / rates["guest"]["ip"][1], rates["chat"]["ip"][0] / rates["chat"]["ip"][1])
 
 
 class TestAuditDents(unittest.TestCase):

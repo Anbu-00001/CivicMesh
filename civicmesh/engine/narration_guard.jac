@@ -10,6 +10,12 @@ so this catches the two kinds that do the most harm:
   * a promise. "You will be approved" and "guaranteed" go further than a
     likelihood, and a person may stop looking for help. English and Spanish only;
     other languages have the program check and the number check.
+
+And it says one thing a summary must do: name the program the engine put first
+(names_first_step). With no program to name, all four models tried on 2026-12-31
+invented an "Emergency Assistance Program", and two of the inventions got past
+the checks above. Asked for Tagalog or Korean, some named agencies in the
+Philippines instead of the program in the facts.
 """
 
 import re;
@@ -57,6 +63,31 @@ def invents_claims(text: str, facts: str) -> bool {
     # "If you qualify, you will receive a card": a condition, not a promise.
     for sent in re.split("[.!?\\n]+", str(text)) {
         if re.search(PROMISES, sent) and not re.search("(?i)\\b(?:if|once|when|si|cuando)\\b", sent) { return True; }
+    }
+    return False;
+}
+
+glob FIRST_STEP: str = "(?m)^first step: (.+?) — ";
+
+"""The program a summary has to name, from the fact sheet; "" when there is none."""
+def first_program(facts: str) -> str {
+    m = re.search(FIRST_STEP, str(facts));
+    return m.group(1).strip() if m else "";
+}
+
+"""Words of a name, without the plural s: "American Job Centers" is also "an American Job Center"."""
+def name_words(t: str) -> list {
+    return [w[:-1] if (w.endswith("s") and len(w) > 3) else w for w in re.findall("\\w+", str(t).lower())];
+}
+
+"""True when `text` has every word of the first program's name, with or without the part in brackets."""
+def names_first_step(text: str, facts: str) -> bool {
+    full = first_program(facts);
+    if not full { return False; }
+    said = set(name_words(text));
+    for form in [full, re.sub("\\s*\\([^)]*\\)", "", full)] {
+        words = name_words(form);
+        if words and all([w in said for w in words]) { return True; }
     }
     return False;
 }

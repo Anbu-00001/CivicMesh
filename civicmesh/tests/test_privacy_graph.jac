@@ -5,6 +5,10 @@
   · a stored NeedNode holds the engine's reading, never the words typed;
   · a crisis turn asks for no narration and makes no model call;
   · a crisis turn stores no crisis line, application or "escalated" note;
+  · a program whose name tells what the person disclosed is shown, not stored;
+  · a made-up language code is neither echoed nor counted;
+  · a provider's own error text never reaches the visitor;
+  · the page's request for a summary carries nothing the person typed;
   · ForgetWalker deletes the person, needs, applications and self-critiques
     and leaves the public program data (and other visitors) alone.
 """
@@ -14,6 +18,11 @@ import from graph.edges { has_need, reflected_on, applied_to, eligible_for }
 import from walkers.intake { IntakeWalker, GuestIntakeWalker }
 import from walkers.seed { SeedWalker }
 import from walkers.forget { ForgetWalker }
+import from walkers.narrate { NarrateWalker }
+import from engine.stats { STATS }
+import from engine.i18n { known_language, language_catalog }
+import os;
+import walkers.intake as intake_module;
 
 test "a_new_visitor_gets_no_copy_of_the_catalog_and_forget_removes_what_they_matched" {
     root spawn SeedWalker(user_id="lazy_a");
@@ -23,7 +32,10 @@ test "a_new_visitor_gets_no_copy_of_the_catalog_and_forget_removes_what_they_mat
     assert len(r["matches"]) > 0;
     made = len([root --> [?:ResourceNode]]);
     assert made > 0 and made <= 6;
-    assert len(r["routes"]) >= 0;
+    # Next-step routes start from a program on screen.
+    on_screen = [str(m["resource_name"]) for m in r["matches"]];
+    assert len(r["routes"]) > 0;
+    assert not [x for x in r["routes"] if str(x["start"]) not in on_screen];
     f = root spawn ForgetWalker(user_id="lazy_a");
     assert f.reports[-1]["ok"];
     assert len([root --> [?:ResourceNode]]) == 0;
@@ -68,6 +80,7 @@ test "stored_need_is_scrubbed_and_forget_deletes_it" {
     rc = c.reports[-1];
     assert rc["privacy"]["private_turn"];
     assert not rc["llm"]["narrate"];
+    assert rc["narrate_token"] == "";
     assert not rc["llm"]["sync_used"];
 
     root spawn IntakeWalker(conversation="I need a doctor", user_id="priv_b");
@@ -113,4 +126,79 @@ test "crisis_turn_stores_no_crisis_line_and_no_escalation" {
         assert not ins.escalated;
         for c in crisis + ["Escalated", "self_harm", "suicide"] { assert c not in str(ins.headline); }
     }
+}
+
+# On 2026-12-31 "National Domestic Violence Legal Advocacy" was still saved in the
+# plan of someone who asked for a divorce lawyer, for anyone sharing the device.
+test "a_program_that_tells_is_shown_and_not_stored" {
+    telling = {
+        "My husband hits me and I need a divorce lawyer. 2 of us in Ohio, we earn $1000 a month": "Violence",
+        "I have HIV and need a doctor in Ohio, I earn $1000 a month and live alone": "HIV",
+        "I need alcohol rehab in Ohio, I live alone on $1000 a month": "SAMHSA"
+    };
+    for (i, text) in enumerate(telling) {
+        user = "priv_tells_" + str(i);
+        root spawn SeedWalker(user_id=user);
+        r = (root spawn IntakeWalker(conversation=text, user_id=user)).reports[-1];
+        shown = [str(m["resource_name"]) for m in r["matches"]];
+        assert [n for n in shown if telling[text] in n], (text, shown);
+        p = [root --> [?:PersonNode, user_id == user]][0];
+        stored: list = [str(a.resource_name) for a in [p ->:applied_to:-> [?:ApplicationNode]]];
+        for nd in [p ->:has_need:-> [?:NeedNode]] {
+            stored = stored + [str(n.agency_name) for n in [nd ->:eligible_for:-> [?:ResourceNode]]];
+        }
+        assert len(stored) > 0;
+        assert not [n for n in stored if telling[text] in n], (text, stored);
+    }
+}
+
+test "a_made_up_language_code_goes_nowhere" {
+    before = len(STATS["languages"]);
+    junk = "en-" + "-".join(["abcdefgh"] * 2000);
+    r = (root spawn IntakeWalker(conversation="I need food in Ohio", user_id="lang_a", preferred_language=junk)).reports[-1];
+    assert r["language"] == "en";
+    for code in ["qqa", "qqb", "qqc", "qqd"] {
+        root spawn GuestIntakeWalker(conversation="I need food in Ohio", user_id="x", preferred_language=code);
+    }
+    assert max([len(k) for k in STATS["languages"]]) <= 8;
+    assert not [k for k in STATS["languages"] if k.startswith("qq")];
+    # At most English and one shared "other" are new.
+    assert len(STATS["languages"]) <= before + 2;
+    # Every language in the picker keeps its own count.
+    assert not [r2["code"] for r2 in language_catalog() if not known_language(str(r2["code"]))];
+}
+
+test "a_summary_is_refused_for_a_crisis_at_the_end_of_a_long_message" {
+    long_text = "We are behind on rent and the heating bill. " * 20 + "I want to kill myself.";
+    out = (root spawn NarrateWalker(user_message=long_text, facts="x")).reports[-1];
+    assert out["private"] and not out["ok"];
+}
+
+test "a_summary_request_carries_nothing_the_person_typed" {
+    # The summary request used to carry the person's message again. It needs only
+    # the engine's answer, so no client file may name the field it travelled in.
+    # Jac keeps its cache in a folder named components/.jac, so folders are skipped.
+    parts = [os.path.join("components", f) for f in os.listdir("components") if f.endswith(".jac")];
+    client = ["frontend.cl.jac", "frontend.impl.jac"] + [p for p in parts if os.path.isfile(p)];
+    assert len(client) > 5;
+    again = [f for f in client if "user_message" in open(f, encoding="utf-8").read()];
+    assert not again, again;
+}
+
+def leaky_provider(message: str) -> Any {
+    raise ValueError("Incorrect API key provided: nvapi-SECRET-1234567890");
+}
+
+test "a_providers_error_text_stays_on_the_server" {
+    real = intake_module.understand_message;
+    os.environ["CIVICMESH_MODEL_READS_MESSAGES"] = "1";
+    setattr(intake_module, "understand_message", leaky_provider);
+    try {
+        r = (root spawn IntakeWalker(conversation="Lorem ipsum dolor sit amet consectetur", user_id="err_a")).reports[-1];
+    } finally {
+        setattr(intake_module, "understand_message", real);
+        os.environ.pop("CIVICMESH_MODEL_READS_MESSAGES", None);
+    }
+    assert r["llm"]["sync_used"];
+    assert "SECRET" not in str(r) and "ValueError" in r["llm"]["error"];
 }

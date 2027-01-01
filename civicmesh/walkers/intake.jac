@@ -29,11 +29,13 @@ import from engine.parse { parse_intake, clip_message }
 import from engine.i18n { language_name, language_info, interpreter_card }
 import from engine.stats { record_turn }
 import from engine.privacy { redact, is_private_turn, need_summary, model_may_read_messages }
+import from engine.narration_guard { first_program }
 import from engine.compose { merge_profiles, new_trace, span_begin, span_end, export_spans }
 import from engine.prior { sanitize_prior }
 import from engine.followup { followup_intent, app_answer, program_answer, can_answer }
 import from engine.parse { DANGER_FLAGS }
 import from cmguard.tokens { danger_seal, sealed_flags }
+import from cmguard.models { ready as model_ready }
 import from walkers.eligibility { EligibilityWalker, quiet_summary }
 import from walkers.critique { CritiqueWalker }
 import from cmguard.tokens { issue as issue_token, content_hash }
@@ -77,7 +79,9 @@ walker IntakeWalker {
         # A picked (or pinned-by-chip) language is the case language: an
         # English chip tapped in a Chinese conversation must not switch the
         # reply to English.
-        if not re.fullmatch("auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", str(self.preferred_language or "").strip()) {
+        # At most three subtags: the code is echoed and counted, and 20,000
+        # characters of "-abcdefgh" matched when there was no limit.
+        if not re.fullmatch("auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}", str(self.preferred_language or "").strip()) {
             self.preferred_language = "";
         }
         pin = str(self.preferred_language or "").strip();
@@ -143,7 +147,9 @@ walker IntakeWalker {
                 llm_error = "no answer within " + str(SYNC_LLM_BUDGET_S) + " s — the engine answered alone";
                 span_end(tr, sp, {"error.type": "deadline_exceeded"}, "ERROR");
             } except Exception as ex {
-                llm_error = str(ex)[:160];
+                # The kind of failure only: a provider's own text can repeat the
+                # key it refused, and this reaches the visitor.
+                llm_error = "routing model failed: " + type(ex).__name__;
                 span_end(tr, sp, {"error.type": type(ex).__name__}, "ERROR");
             }
         }
@@ -247,7 +253,7 @@ walker IntakeWalker {
                     navigation_used=len(list(result.get("plan", {}).get("steps", []))) > 0,
                     need_category=str(profile["category"]),
                     need_urgency=str(profile["urgency"]),
-                    top_resource=next((str(x["resource_name"]) for x in ranked if not x.get("pinned", False)), "")
+                    top_resource=next((str(x["resource_name"]) for x in ranked if not x.get("tells", False)), "")
                 );
                 span_end(tr, sp);
             } except Exception as ex {
@@ -277,12 +283,17 @@ walker IntakeWalker {
         q_out = result.get("question", {}) or {};
         chips_out: list = [str(c) for c in list(result.get("chips", []) or [])];
         loc_strings: list = [str(q_out.get("text", "") or ""), str(q_out.get("affects_label", "") or "")] + [str(o[0]) for o in list(q_out.get("options", []) or [])] + chips_out;
+        # A summary repeats the engine's first step, so without one there is
+        # nothing to summarize (every model tried made a program up). None on a
+        # crisis turn, and none for a visitor with no account.
+        can_narrate = (not guest) and (not private_turn) and bool(first_program(str(result.get("facts", ""))));
+        narrate_code = str(narrate_lang or lang_out);
         telemetry.maybe_log(None, "app");
         report {
             "version": 2,
             "guest": guest,
             "language": lang_out,
-            # "auto": no language identified — the narrator mirrors the user's.
+            # "auto": no language identified, so the answer is in English.
             "narrate_language": narrate_lang,
             "language_name": [str(info["name"]), str(info["endonym"])] if lang_code else language_name("en"),
             "language_info": info,
@@ -309,13 +320,19 @@ walker IntakeWalker {
             # Each optional model call gets a token over exactly the content it
             # may send, bound to this visitor's graph and short-lived
             # (cmguard/tokens.py): the model walkers can't be used as a relay.
-            "narrate_token": issue_token("narrate", jid(root), content_hash("narrate", str(result.get("facts", "")), [str(c) for c in chips_out], str(narrate_lang or lang_out))),
+            "narrate_token": issue_token("narrate", jid(root), content_hash("narrate", str(result.get("facts", "")), [str(c) for c in chips_out], narrate_code)) if can_narrate else "",
             "loc": {
                 "strings": loc_strings,
                 "strings_token": issue_token("loc_strings", jid(root), content_hash("loc_strings", loc_strings, str(info["code"]))),
                 "text_token": issue_token("loc_text", jid(root), content_hash("loc_text", str(result.get("reply", "")), str(info["code"])))
             },
-            "llm": {"sync_used": llm_sync, "reason": llm_reason, "error": llm_error, "models": pool_model_names(), "narrate": (not guest) and (not private_turn) and bool(result.get("facts", "")), "budget_s": SYNC_LLM_BUDGET_S},
+            # narrate / translate: is a model there to do it, in this language?
+            # False means the page promises nothing (cmguard/models.py).
+            "llm": {
+                "sync_used": llm_sync, "reason": llm_reason, "error": llm_error, "models": pool_model_names(),
+                "narrate": can_narrate and model_ready("summary", "en" if narrate_code == "auto" else narrate_code),
+                "translate": (not guest) and model_ready("translate", str(info["code"])), "budget_s": SYNC_LLM_BUDGET_S
+            },
             # Privacy, as measured behavior: the words were neither stored nor
             # sent to a model (unless an operator opted in and the engine could
             # not route them); crisis turns are never sent.

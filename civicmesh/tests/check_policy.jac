@@ -9,7 +9,8 @@ so a typo in a table fails the run:
    2026-08-21): max allotments, standard deductions, minimum benefit, the
    18-person cap, Alaska and Hawaii.
 2. SNAP's gross limit is the state's (USDA broad-based categorical
-   eligibility chart, June 2026); under it there is no net test, over it
+   eligibility chart, updated 2026-11-18); under it there is no net test and
+   in most states no limit on savings, over it
    only an elderly or disabled household can qualify, through the net test.
    The 20% deduction is for earnings only (not Social Security, SSI or a
    pension).
@@ -17,15 +18,21 @@ so a typo in a table fails the run:
    SNAP time limit (18–64, no child under 14) and the Medicaid work
    requirement (expansion adults 19–64, from 2027-01-01) are shown as notes
    to the people they can apply to, and not to parents, seniors or people
-   with a disability.
+   with a disability. Whether a state enforces the Medicaid rule yet follows
+   KFF's state map and CMS's letter of 2026-11-13.
 4. Non-expansion states: the coverage-gap text says Marketplace subsidies
    start at 100% of poverty instead of calling the Marketplace a fallback.
+5. Yearly figures move on their own dates: Social Security and Medicare
+   Savings on January 1; the poverty guidelines when HHS publishes them, but
+   on October 1 for SNAP, July 1 for school meals and November 1 for the
+   Marketplace. None of them is typed into the program text.
 """
 
 import os;
+import re;
 import sys;
 import json;
-import from engine.policy { snap_estimate, snap_year, income_limit, status_rule, fpl_annual, state_coverage, program_gates }
+import from engine.policy { PROGRAMS, snap_estimate, snap_year, income_limit, status_rule, fpl_annual, state_coverage, program_gates, policy_sources, FPL_YEARS, SSA_YEARS, MSP_SAVINGS }
 import from engine.score { score_resource }
 import from engine.parse { parse_intake }
 
@@ -94,8 +101,8 @@ with entry {
     check("unearned_income" in p3["flags"], "parser: pensión is unearned");
 
     # ---- 2b. State gross limits (USDA broad-based categorical eligibility
-    # chart, June 2026); family of 4, 2026 poverty line $33,000 ----
-    for (st, pct) in {"CA": 200, "CO": 200, "AZ": 200, "NJ": 185, "IL": 165, "TX": 165, "IA": 160, "ID": 130, "GA": 130, "KS": 130}.items() {
+    # chart, updated 2026-11-18); family of 4, 2026 poverty line $33,000 ----
+    for (st, pct) in {"CA": 200, "CO": 200, "AZ": 200, "NJ": 185, "IL": 165, "TX": 165, "IA": 160, "VI": 200, "NE": 165, "LA": 200, "ID": 130, "IN": 130, "GA": 130, "KS": 130}.items() {
         lim = income_limit("snap-rule", prof(4, 3000, st))["limit"];
         check(lim == int(round(33000 * pct / 100.0)), f"{st} SNAP gross limit for 4 is {pct}% (${int(round(33000 * pct / 100.0)):,}), got ${lim:,}");
     }
@@ -111,6 +118,38 @@ with entry {
     check(snap_estimate(prof(4, 4500, "TX")).get("monthly") == 12, "Texas: categorical eligibility skips the net test");
     check(snap_estimate(prof(4, 4500, "CA")) == {}, "California: the net test still applies");
     check(snap_estimate(prof(4, 4500, "KS")) == {}, "Kansas: $4,500 for 4 is over 130% gross");
+    # Idaho and Indiana left the chart in 2026: $3,500 a month in benefits, net
+    # 3,271, fails the federal net test there and is fine in Georgia.
+    for st in ["ID", "IN"] {
+        check(snap_estimate(prof(4, 3500, st, ["unearned_income"])) == {}, f"{st}: no longer categorically eligible, so the net test applies");
+    }
+    check(snap_estimate(prof(4, 3500, "GA", ["unearned_income"])).get("monthly") == 42, "Georgia: categorical eligibility skips the net test");
+    # Savings: the chart's limit where a state has one, USDA's FY2027 limits
+    # where the federal rule applies, and not a word where they don't count.
+    for (st, says) in {"TX": "$5,000", "NE": "$25,000", "AR": "$5,500", "LA": "$3,000 ($4,750", "KS": "$3,000 ($4,750", "ID": "$3,000 ($4,750", "IN": "$3,000 ($4,750"}.items() {
+        said = str(income_limit("snap-rule", prof(4, 3000, st))["note"]);
+        check("savings over " + says in said and "no net-income or asset test" not in said, f"{st}: the savings limit is {says}: {said}");
+    }
+    for st in ["CA", "MI", "NY", "OH", "VI"] {
+        check("savings" not in str(income_limit("snap-rule", prof(4, 3000, st))["note"]), f"{st} doesn't count savings");
+    }
+    on("2026-09-30");
+    check("savings over $3,000 ($4,500" in str(income_limit("snap-rule", prof(4, 3000, "KS"))["note"]), "the savings limits were $3,000 and $4,500 until Sep 30 2026");
+    on("2026-10-01");
+    snap_text = str(SNAP_RES["eligibility"]["criteria_summary"]) + " " + str(SNAP_RES["eligibility"]["exceptions"]);
+    check("$" not in snap_text, "a yearly SNAP figure is typed into the program text, where nothing updates it");
+    check("Refugees and asylees lost SNAP" in snap_text, "the program text and the status rule disagree on refugees");
+    # An assistant reads both the program's text and the engine's limit. CSFP's
+    # text said 130% for two years after 7 CFR 247.9 went to 150%.
+    for r in json.load(open("data/resources.json"))["resources"] {
+        text = str(r["eligibility"].get("criteria_summary", "")) + " " + str(r["eligibility"].get("exceptions", ""));
+        pct = PROGRAMS.get(str(r["eligibility"]["rule_id"]), {}).get("income", {}).get("pct", 0);
+        said = [int(x) for x in re.findall(r"(\d{2,3})(?:-\d+)? ?(?:percent|%)", text)];
+        # TEFAP, CHIP and school meals give a range or two limits.
+        if pct and said and r["eligibility"]["rule_id"] not in ["tefap-rule", "chip-rule", "nslp-rule"] {
+            check(int(pct) in said, f"{r['agency_name']}: the text says {said}%, the engine uses {pct}%");
+        }
+    }
     # State minimums: New Jersey $95 for every household, D.C. $30, Maryland
     # $40 with someone 62+.
     check(snap_estimate(prof(1, 1700, "NJ")).get("monthly") == 95, "New Jersey: $95 state minimum");
@@ -195,6 +234,34 @@ with entry {
     check("80 hours" not in income_limit("medicaid-rule", prof(3, 1000, "IL", ["children"], 35))["note"], "no Medicaid work note for a parent");
     check("80 hours" not in income_limit("medicaid-rule", prof(1, 1000, "IL", ["pregnant"], 28))["note"], "no Medicaid work note in pregnancy");
 
+    # ---- 3b. Who enforces the Medicaid work rule yet ----
+    # Until 2026-12-31 the note told every expansion state's adults they "must"
+    # show the hours from January 1. Both lists are copied from the data behind
+    # KFF's map (kff.org, Medicaid work requirements tracker, 2026-12-21). CMS
+    # (SMD 26-006): states that opted in may suspend denials and disenrollments
+    # for applications and renewals through June 30, 2027. Georgia and Wisconsin
+    # opted in too, but didn't expand Medicaid, so they get a different note.
+    hold = "AZ CA CO CT DE DC HI IL KY LA ME MD MA MI MN NV NH NJ NM NY NC OH OR PA RI VT VA WA WV".split(" ");
+    enforce = "AR ID IN IA MO MT NE ND OK SD UT".split(" ");
+    def work(st: str, age: int = 40) -> str { return str(income_limit("medicaid-rule", prof(1, 1000, st, [], age))["note"]); }
+    on("2027-01-02");
+    for st in hold {
+        check("80 hours" in work(st) and "not to deny or end coverage over the new work rule" in work(st) and "through June 30, 2027" in work(st) and "still apply" in work(st), st + ": no one is denied over the work rule through June 30, 2027");
+    }
+    for st in enforce {
+        check("Adults 19–64" in work(st) and "80 hours" in work(st) and "June 30" not in work(st), st + ": the work rule is enforced from January 1, 2027");
+    }
+    check("From July 1, 2027, adults" in work("AK"), "Alaska has an approved exemption through June 30, 2027");
+    check("From March 1, 2027, adults" in work("VA"), "Virginia has an approved exemption through February 28, 2027");
+    check("Most states have chosen not to" in work("") and "tell me your state" in work(""), "state unknown: say most states aren't enforcing yet, and ask");
+    check("80 hours" not in work("TX", 62) and "80 hours" not in work("FL", 63), "no Medicaid work rule in a state with no one it covers");
+    on("2027-07-01");
+    for st in hold + enforce + ["AK", ""] {
+        check("Adults 19–64" in work(st) and "June 30" not in work(st), (st or "no state") + ": the pause is over on July 1, 2027");
+    }
+    on("2026-12-31");
+    check("From January 1, 2027, adults" in work("AR") and "Adults 19–64" in work("NE"), "Arkansas starts January 1; Nebraska started May 1, 2026");
+
     # ---- 4. Coverage gap ----
     gap = income_limit("medicaid-rule", prof(1, 900, "TX", [], 40));
     check("100% of the poverty line" in str(gap.get("blocked", "")), "coverage gap names the 100% subsidy floor");
@@ -237,6 +304,45 @@ with entry {
     check(status_rule("eitc-rule", nostatus)["status"] == "unmet", "EITC: an ITIN doesn't count");
     check(status_rule("ui-rule", nostatus)["status"] == "unmet", "unemployment needs work authorization");
     check(status_rule("ui-rule", green)["status"] == "met", "green card can file for unemployment");
+
+    # ---- 7. Yearly figures move on their own dates ----
+    # SSI and SSDI: SSA's notice, 91 FR 67380 (2026-10-26). Medicare Savings
+    # limits: CMS bulletin of 2026-11-24 (2027) and medicare.gov (2026).
+    def note_of(rid: str, st: str = "OH") -> str { return str(income_limit(rid, prof(1, 900, st, [], 66))["note"]); }
+    for (day, rid, figures) in [
+        ("2026-12-31", "ssi-rule", ["The 2026 payment", "$994 ", "$1,491 "]), ("2027-01-01", "ssi-rule", ["The 2027 payment", "$1,029 ", "$1,544 ", "$2,000 or $3,000"]),
+        ("2026-12-31", "ssdi-rule", ["$1,690 a month in 2026", "$2,830 if blind"]), ("2027-01-01", "ssdi-rule", ["$1,770 a month in 2027", "$2,950 if blind"]),
+        ("2026-12-31", "msp-rule", ["$1,350, $1,616 and $1,816 a month", "2026 guidelines", "2026 savings limit of $9,950 ($14,910 "]),
+        ("2027-01-01", "msp-rule", ["$1,350, $1,616 and $1,816 a month", "2026 guidelines", "2027 savings limit of $10,320 ($15,470 "])
+    ] {
+        on(day);
+        for f in figures { check(f in note_of(rid), f"{rid} on {day}: {f.strip()}"); }
+        check("{" not in note_of(rid), f"{rid} on {day}: every figure is filled in");
+    }
+    # A new year's poverty guidelines are one row. A made-up year stands in for
+    # it here: no real figures exist until HHS publishes them.
+    was = {rid: int(income_limit(rid, prof(1, 900, "OH", [], 40))["limit"]) for rid in ["csfp-rule", "snap-rule", "nslp-rule", "aca-rule"]};
+    FPL_YEARS.insert(0, {"year": 2099, "from": "2099-01-20", "default": [120000, 60000], "AK": [150000, 70000], "HI": [140000, 65000]});
+    for (rid, before, after) in [("csfp-rule", "2099-01-19", "2099-01-20"), ("nslp-rule", "2099-06-30", "2099-07-01"), ("snap-rule", "2099-09-30", "2099-10-01"), ("aca-rule", "2099-10-31", "2099-11-01")] {
+        on(before);
+        old_row = income_limit(rid, prof(1, 900, "OH", [], 40));
+        check(int(old_row["limit"]) == was[rid] and "2026 poverty line" in old_row["label"], f"{rid} keeps the old guidelines on {before}");
+        on(after);
+        new_row = income_limit(rid, prof(1, 900, "OH", [], 40));
+        check(int(new_row["limit"]) > 120000 and "2099 poverty line" in new_row["label"] and "HHS 2099" in new_row["source"], f"{rid} uses the new guidelines on {after}");
+    }
+    on("2099-01-20");
+    check("$10,020, $12,020 and $13,520 a month for one person by the 2099 guidelines" in note_of("msp-rule"), "Medicare Savings figures follow the new guidelines");
+    check("$12,520, " in note_of("msp-rule", "AK"), "Alaska's Medicare Savings figures use its own table");
+    check("HHS 2099 poverty guidelines (from 2099-01-20)" in policy_sources(), "the source list follows too");
+    check(int(snap_estimate(prof(1, 1200, "OH"))["monthly"]) > 0, "SNAP still has an estimate");
+    FPL_YEARS.pop(0);
+    # Typed into the program text, a yearly figure goes stale on its own.
+    catalog = open("data/resources.json", encoding="utf-8").read();
+    typed: list = [];
+    for row in SSA_YEARS { typed += list(row["ssi"]) + list(row["sga"]); }
+    for row in MSP_SAVINGS { typed += list(row["limit"]); }
+    check(not [n for n in typed if f"${int(n):,}" in catalog], "no yearly Social Security or Medicare Savings figure in data/resources.json");
     os.environ.pop("CIVICMESH_POLICY_DATE", None);
 
     # Against official sources, 2026-11-05: HUD notice 6476-N-01, 24 CFR 576.401,
@@ -249,6 +355,8 @@ with entry {
     check(not income_limit("ccdf-rule", {"state": "MA", "household_size": 3, "income_annual": 90000}).get("far_over"), "$90,000 for three could be under Massachusetts' limit");
     ch = state_coverage("medicaid-rule", {"state": "TX", "age": 10}, ["child_status"]);
     check("on the federal list" in str(ch.get("detail", "")) or str(ch.get("status", "")) != "unknown", "Texas covers lawfully present children");
+    # The line above passes on any other status, whatever the text says; this one doesn't.
+    check("Texas is on the federal list" in str(ch.get("detail", "")), "the Texas card says so");
     ms = state_coverage("medicaid-rule", {"state": "MS", "age": 10}, ["child_status"]);
     check("isn't on the federal list" in str(ms.get("detail", "")), "Mississippi isn't on the CMS list for children");
     fl = state_coverage("medicaid-rule", {"state": "FL"}, ["pregnant"]);

@@ -42,10 +42,12 @@ with entry {
         ans = program_answer({"intent": intent, "kind": "program"}, "en", "x", ranked, {});
         if want not in ans { print(f"  ✗ {intent}: {ans!r} lacks {want!r}"); misses += 1; }
     }
-    for intent in ["who", "private", "delete"] {
-        for lang in ["en", "es"] {
-            if not app_answer({"intent": intent, "kind": "app"}, lang) { print(f"  ✗ no {intent} answer in {lang}"); misses += 1; }
-        }
+    for (intent, lang, must) in [
+        ("who", "en", "not a person"), ("who", "es", "no una persona"), ("private", "en", "ICE"), ("private", "es", "ICE"),
+        ("delete", "en", "Delete my data"), ("delete", "es", "Borrar mis datos")
+    ] {
+        said = app_answer({"intent": intent, "kind": "app"}, lang);
+        if must not in said { print(f"  ✗ {intent} in {lang}: {said!r} lacks {must!r}"); misses += 1; }
     }
     # A chip's English words on a Chinese page must not bring an English answer.
     if can_answer("zh") or not can_answer("es") { print("  ✗ only pages in English and Spanish get these answers"); misses += 1; }

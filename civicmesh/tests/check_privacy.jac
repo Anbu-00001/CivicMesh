@@ -62,8 +62,9 @@ glob SCRUB: list = [
 ];
 
 # Documented limits, measured and printed, not gated: a name with no
-# introduction, a street without a number, a spelled-out phone number. This is
-# why nothing depends on the scrubber by default (engine/privacy.jac rules 1–3).
+# introduction, a school or church named on its own, a phone number spoken in
+# parts. This is why nothing depends on the scrubber by default
+# (engine/privacy.jac rules 1–3).
 glob KNOWN_MISSES: list = [
     ["Rosa needs food for her kids", "Rosa"],
     ["please call Jamal about the lease", "Jamal"],

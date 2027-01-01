@@ -156,5 +156,11 @@
   "ui.privacy_2": "Yo li mesaj ou sou sèvè sa a pou jwenn pwogram. Yo pa sere l: nou kenbe sèlman sa sistèm nan konprann (kalite èd, kijan li ijan, gwosè fanmi an, revni).",
   "ui.privacy_3": "Yo pa voye pawòl ou bay okenn modèl AI. Rezime ak tradiksyon opsyonèl yo ekri apati repons sistèm nan (non pwogram, nimewo telefòn, pwochen etap la), pa apati sa ou te ekri.",
   "ui.privacy_4": "Se kòd fiks ki reponn mesaj kriz (fè tèt ou mal, abi).",
-  "ui.privacy_5": "Yo kenbe dosye w jiskaske ou efase l, oswa 30 jou apre dènye mesaj ou. Pa gen piblisite, pa gen swivi, pa gen vant."
+  "ui.privacy_5": "Yo kenbe dosye w jiskaske ou efase l, oswa 30 jou apre dènye mesaj ou. Pa gen piblisite, pa gen swivi, pa gen vant.",
+  "r.why": "**Poukisa sa a:** {reason}",
+  "why.situation": "Li fèt pou sitiyasyon tankou pa ou a.",
+  "why.income": "Revni ou sanble ase ba.",
+  "why.age": "Laj ou bon.",
+  "why.children": "Li pou fanmi ki gen timoun.",
+  "why.no_limit": "Li pa gen limit revni."
 }

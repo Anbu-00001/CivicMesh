@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1.7
+# The MCP server alone (docs/MCP.md): no web app, no Jac, no network, no key.
+#
+#   docker build -f Dockerfile.mcp -t civicmesh-mcp .
+#   docker run -i --rm --network none --read-only civicmesh-mcp
+FROM python:3.12-slim@sha256:e695ab189fa2d082b1c61c69a6b888a5adeca61ceeccad107b1ed2a125721a9e AS build
+ENV PIP_NO_CACHE_DIR=1
+WORKDIR /src
+COPY requirements.hashes.txt requirements.mcp.hashes.txt ./
+COPY civicmesh ./civicmesh
+RUN sh civicmesh/tools/build_mcp.sh /opt/civicmesh-mcp
+
+FROM python:3.12-slim@sha256:e695ab189fa2d082b1c61c69a6b888a5adeca61ceeccad107b1ed2a125721a9e
+COPY --from=build /opt/civicmesh-mcp /opt/civicmesh-mcp
+USER 65534:65534
+WORKDIR /opt/civicmesh-mcp
+ENTRYPOINT ["/opt/civicmesh-mcp/civicmesh-mcp"]

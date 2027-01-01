@@ -1,13 +1,16 @@
 name: CI
 
 # Every push and pull request runs the same checks used locally:
-#   engine    — the 439-case eval (regression floor), message catalogs,
+#   engine    — the whole eval (one miss fails it), message catalogs,
 #               privacy guard, and in-process walker tests (Jac)
 #   portable  — the same eval on the engine ejected to plain Python, run in a
 #               venv with no Jac installed (the escape hatch from the stack)
+#   mcp       — the MCP server, built the way docs/MCP.md says, then spoken to
+#               by the official SDK's client: from its folder, and from its
+#               Docker image with no network and a read-only disk
 #   external  — the router on real people's posts (LegalBench learned_hands),
 #               held-out numbers printed to the run summary; never fails the run
-#   e2e       — the production Docker image, 69 HTTP checks, a scan of the
+#   e2e       — the production Docker image, HTTP checks, a scan of the
 #               server logs for anything a user typed, and attack simulations
 #               against a second container (tests/security_e2e.py)
 # No secrets are needed: nothing on these paths calls a real LLM (the attack
@@ -43,7 +46,7 @@ jobs:
           cache-dependency-path: requirements.hashes.txt
       - name: Install pinned dependencies
         run: pip install --require-hashes -r ../requirements.hashes.txt
-      - name: Engine eval — 439 golden cases and 14 conversations, fails below the regression floor
+      - name: Engine eval — every golden case and conversation, one miss fails the run
         run: jac run tests/eval_engine.jac
       - name: Message catalogs — keys, placeholders, numbers, detector round trip
         run: jac run tests/check_messages.jac
@@ -59,7 +62,7 @@ jobs:
         run: jac run tests/check_followup.jac
       - name: Retention removes idle visitors and nothing else
         run: python3 tests/test_retention.py
-      - name: The README's numbers match the code
+      - name: Numbers and links in the documents match the code
         run: python3 tests/check_docs.py
       - name: Every pinned package has hashes
         run: python3 tools/hash_requirements.py --check
@@ -69,12 +72,20 @@ jobs:
         run: jac run tests/check_prior.jac
       - name: Policy dates — SNAP FY2027, net test, P.L. 119-21 rules, against published figures
         run: jac run tests/check_policy.jac
-      - name: Catalog verification — every program checked within a year
+      - name: Whole answers — a next step, fair yes/maybe/no, the crisis line first, 911 and 988 in all 69 languages
+        run: jac run tests/check_answers.jac
+      - name: Typed library — every danger sign, question and program, and the app's own cases as typed facts
+        run: python3 tests/check_casetools.py
+      - name: Yearly figures — which are due (the weekly workflow fails on overdue ones)
+        run: python3 tools/check_figures.py --warn
+      - name: Model bench — still builds what a summary model would be sent (no model called)
+        run: CM_BENCH_FACTS_ONLY=1 jac run tools/bench_models.jac
+      - name: Catalog verification — contacts checked within six months, rules within a year
         run: python3 tests/check_verification.py
       - name: In-process walker tests — schema, personas, stored-data privacy
         run: |
           for t in tests/test_schema.jac tests/persona_single_mother.jac tests/persona_undocumented.jac \
-                   tests/persona_elderly_legal.jac tests/test_privacy_graph.jac; do
+                   tests/persona_elderly_legal.jac tests/test_privacy_graph.jac tests/test_casetools_app.jac; do
             # A clean local store per test: jaclang 0.15.1's CLI store can keep a
             # dangling edge after a delete (see docs/MAINTENANCE.md).
             rm -rf .jac/data
@@ -119,6 +130,31 @@ jobs:
           name: civicmesh-engine-python
           path: ${{ runner.temp }}/ejected
 
+  mcp:
+    name: MCP server · built folder · Docker image with no network
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: civicmesh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Build it into a folder
+        run: sh tools/build_mcp.sh ../dist/civicmesh-mcp
+      - name: The library under it, on the ejected engine
+        run: PYTHONPATH=../dist/civicmesh-mcp ../dist/civicmesh-mcp/.venv/bin/python tests/check_casetools.py
+      - name: The packets for outside reviewers still come out
+        run: for k in counselor lawyer contacts; do PYTHONPATH=../dist/civicmesh-mcp ../dist/civicmesh-mcp/.venv/bin/python tools/review_packet.py "$k" > "$RUNNER_TEMP/$k.md"; done
+      - name: The server, started from a folder with planted files
+        run: ../dist/civicmesh-mcp/.venv/bin/python tests/check_mcp.py -- ../dist/civicmesh-mcp/civicmesh-mcp
+      - name: Build the image
+        run: docker build -f ../Dockerfile.mcp -t civicmesh-mcp ..
+      - name: The image, with no network and a read-only disk
+        run: ../dist/civicmesh-mcp/.venv/bin/python tests/check_mcp.py -- docker run -i --rm --network none --read-only civicmesh-mcp
+
   external:
     name: External check on real posts (measured, not gating)
     runs-on: ubuntu-latest
@@ -139,14 +175,20 @@ jobs:
           path: civicmesh/tests/.external
           key: external-data-v2
       - run: pip install --require-hashes -r ../requirements.hashes.txt
+      # Measured, not gating (continue-on-error above). The step still shows red
+      # when the script itself crashes: without pipefail it returned tee's 0.
       - name: LegalBench learned_hands — dv flag, housing, health, immigration status
         run: |
-          jac run tests/eval_external.jac | tee external.txt
+          set -o pipefail; rc=0
+          jac run tests/eval_external.jac | tee external.txt || rc=$?
           { echo '```'; cat external.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - name: Reddit C-SSRS — self-harm wording no one here wrote, false alarms on legal posts
         run: |
-          jac run tests/eval_crisis_external.jac | tee crisis_external.txt
+          set -o pipefail; rc=0
+          jac run tests/eval_crisis_external.jac | tee crisis_external.txt || rc=$?
           { echo '```'; cat crisis_external.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: external-report
@@ -178,7 +220,7 @@ jobs:
           docker logs cm; exit 1
       - name: The code is read-only for the app user, its data folder writable
         run: docker exec cm sh -c 'test ! -w /app/civicmesh/engine/parse.jac && test ! -w /app/civicmesh && test ! -w /opt/bun/bin/bun && test -w /app/civicmesh/.jac/data && echo ok'
-      - name: HTTP end-to-end (103 checks, no LLM key)
+      - name: HTTP end-to-end (no LLM key)
         run: python3 civicmesh/tests/e2e_http.py http://localhost:7860
       - name: Accessibility — axe-core on the chat, replies announced, focus returned
         run: |
@@ -206,7 +248,7 @@ jobs:
             -e NVIDIA_NIM_API_BASE=http://host.docker.internal:8799/v1 \
             -e NVIDIA_NIM_API_KEY=nvapi-TESTSECRET-DO-NOT-LEAK-123456 -e NVIDIA_API_KEY=nvapi-TESTSECRET-DO-NOT-LEAK-123456 \
             -e CIVICMESH_TRUSTED_PROXY_HOPS=1 -e CIVICMESH_RL_REGISTER_IP=5/600 -e CIVICMESH_RL_CHAT_USER=6/60 -e CIVICMESH_RL_CHAT_IP=12/60 \
-            -e CIVICMESH_INFLIGHT_PER_IP=2 -e CIVICMESH_LLM_MAX_PER_HOUR=12 -e CIVICMESH_LLM_MAX_CONCURRENT=2 \
+            -e CIVICMESH_RL_GUEST_IP=30/60 -e CIVICMESH_INFLIGHT_PER_IP=2 -e CIVICMESH_LLM_MAX_PER_HOUR=12 -e CIVICMESH_LLM_MAX_CONCURRENT=2 \
             -e CIVICMESH_SECURITY_LOG_S=5 civicmesh:ci
           for _ in $(seq 1 90); do curl -sf -o /dev/null http://localhost:7861/ && break; sleep 2; done
           CM_CONTAINER=cm-sec CM_FAKE=http://localhost:8799 \
