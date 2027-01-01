@@ -93,16 +93,19 @@ Two jobs keep the catalog honest, and CI enforces the first:
   repository after
   [60 days without activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule),
   so after a quiet spell look at the Actions tab. From
-  `civicmesh/`, run `python3 tools/check_contacts.py`. It fetches each program's page, records
-  the HTTP status and whether the listed phone number is on it, and dates the
-  record in `data/verification.json`. "Unconfirmed" means a person has to
-  look: about half of the government pages refuse scripted requests. When you
-  check one by hand, record what you saw under `contact_manual`
-  (`checked`, `how`, `source`). `tests/check_verification.py` fails CI when a
-  program has no record, its newest contact check is over six months old, or
-  its rules check is over a year old. The first run
-  (2026-10-27) found three numbers that belonged to someone else and two dead
-  links, so don't skip the hand checks.
+  `civicmesh/`, run `python3 tools/check_contacts.py`. It fetches each program's
+  page and dates the record in `data/verification.json` when the page answers and
+  shows the listed number. Anything else keeps its old date, and the run ends with
+  a list of what a person has to open, and by when: about half of the government
+  pages refuse scripted requests. When you check one by hand, record what you saw
+  under `contact_manual` (`checked`, `how`, `source`); the number on another
+  official page counts, and say so if the linked page itself wasn't opened.
+  `tests/check_verification.py` fails CI when a program has no record, its newest
+  contact check is over six months old, or its rules check is over a year old. The
+  first run (2026-10-27) found three numbers that belonged to someone else and two
+  dead links, so don't skip the hand checks. In January 2027, 59 of the 76 were
+  confirmed again. **The other 17 need a person with a browser by April 29, 2027**,
+  or CI fails; the tool lists them.
 - **Every January, one new row in three tables.** They are in
   `engine/policy.jac`, newest row first. Each row has its own start date, so add
   it as soon as the figures are published:

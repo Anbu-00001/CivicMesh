@@ -19,6 +19,24 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_AGE_DAYS = 365
 CONTACT_MAX_AGE_DAYS = 183
+sys.path.insert(0, os.path.join(HERE, "tools"))
+import check_contacts  # noqa: E402
+
+
+def check_the_tool():
+    """A look that confirms nothing can't start the six months again (until
+    2027-01-01 every run put its own date on every program)."""
+    was = {"contact_checked": "2026-10-27", "contact_result": "confirmed", "phone_on_page": True}
+    fails = []
+    for status, found, date, result in [(200, True, "2027-01-01", "confirmed"), (403, False, "2026-10-27", "confirmed"),
+                                        (0, False, "2026-10-27", "confirmed"), (404, False, "2026-10-27", "unconfirmed"),
+                                        (200, False, "2026-10-27", "unconfirmed")]:
+        rec, _ = check_contacts.update(was, status, found, True, "2027-01-01")
+        if (rec["contact_checked"], rec["contact_result"]) != (date, result):
+            fails.append(f"check_contacts.update: a page answering {status} (number shown: {found}) gives {rec['contact_checked']} {rec['contact_result']}, not {date} {result}")
+    if check_contacts.CONTACT_MAX_AGE_DAYS != CONTACT_MAX_AGE_DAYS:
+        fails.append("tools/check_contacts.py and this test disagree on how old a contact check may be")
+    return fails
 
 
 def main():
@@ -31,7 +49,7 @@ def main():
     if len(basis) < 40:
         sys.exit(f"  FAIL: read only {len(basis)} income rules from engine/policy.jac; the table's layout changed")
     today = datetime.date.today()
-    fails = []
+    fails = check_the_tool()
     confirmed = rules = 0
     for p in progs:
         rid = p["eligibility"]["rule_id"]
