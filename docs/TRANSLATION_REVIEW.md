@@ -52,8 +52,8 @@ Russian, Arabic, Haitian Creole, Portuguese and French come next.
 - **Professional pro bono.** Certified translators through the American
   Translators Association.
 
-Reviewing the 16 safety-critical rows of one language is a small, concrete
-ask to start with.
+The safety-critical rows of one language, which the sheet prints first, are a
+small, concrete ask to start with.
 
 ## How to review a language
 

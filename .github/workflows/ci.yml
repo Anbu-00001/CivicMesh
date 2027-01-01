@@ -69,6 +69,10 @@ jobs:
         run: jac run tests/check_prior.jac
       - name: Policy dates — SNAP FY2027, net test, P.L. 119-21 rules, against published figures
         run: jac run tests/check_policy.jac
+      - name: Whole answers — a next step, fair yes/maybe/no, the crisis line first, 911 and 988 in all 69 languages
+        run: jac run tests/check_answers.jac
+      - name: Yearly figures — which are due (the weekly workflow fails on overdue ones)
+        run: python3 tools/check_figures.py --warn
       - name: Model bench — still builds what a summary model would be sent (no model called)
         run: CM_BENCH_FACTS_ONLY=1 jac run tools/bench_models.jac
       - name: Catalog verification — contacts checked within six months, rules within a year
@@ -141,14 +145,20 @@ jobs:
           path: civicmesh/tests/.external
           key: external-data-v2
       - run: pip install --require-hashes -r ../requirements.hashes.txt
+      # Measured, not gating (continue-on-error above). The step still shows red
+      # when the script itself crashes: without pipefail it returned tee's 0.
       - name: LegalBench learned_hands — dv flag, housing, health, immigration status
         run: |
-          jac run tests/eval_external.jac | tee external.txt
+          set -o pipefail; rc=0
+          jac run tests/eval_external.jac | tee external.txt || rc=$?
           { echo '```'; cat external.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - name: Reddit C-SSRS — self-harm wording no one here wrote, false alarms on legal posts
         run: |
-          jac run tests/eval_crisis_external.jac | tee crisis_external.txt
+          set -o pipefail; rc=0
+          jac run tests/eval_crisis_external.jac | tee crisis_external.txt || rc=$?
           { echo '```'; cat crisis_external.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: external-report

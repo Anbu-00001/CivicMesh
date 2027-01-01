@@ -22,6 +22,7 @@ jac run tests/eval_engine.jac        # every case and conversation; one miss fai
 jac run tests/check_messages.jac     # every catalog: keys, placeholders, numbers
 jac run tests/check_privacy.jac      # scrubber: caught, kept, documented misses
 jac run tests/check_policy.jac       # dated rules vs the published figures
+jac run tests/check_answers.jac      # whole answers, read the way a person reads them
 rm -rf .jac/data && jac test tests/test_privacy_graph.jac   # in-process walkers
 jac run tests/eval_external.jac      # real posts (measured, not gated)
 python3 -m unittest tests.test_cmguard   # abuse protection: limits, tokens, model budget

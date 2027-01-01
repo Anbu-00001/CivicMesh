@@ -277,7 +277,7 @@ def main(app: str) -> int:
         tab.click_at(*xy)
         check("1a the button sends the tab to the neutral site", left_for_exit(tab), tab.current_url()[:80])
         hist = tab.history()
-        check("1b the app is not in the tab's history (Back can't return)", not any(u.startswith(app) for u in hist), hist)
+        check("1b the app is not in the tab's history (Back can't return)", bool(hist) and not any(u.startswith(app) for u in hist), hist)
         tab.close()
 
         # 2. Shift three times.

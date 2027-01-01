@@ -347,7 +347,7 @@
       "form_url_status": 200,
       "rules": {
         "checked": "2026-10-27",
-        "how": "Income test for adults without children and for parents, 12 states x 11 incomes each: 264/264 agree with PolicyEngine US after the parent limits were taken from KFF (before: 262/264, Tennessee)",
+        "how": "Income test for adults without children and for parents, 12 states x 11 incomes each: 264/264 agree with PolicyEngine US after the parent limits were taken from KFF (before: 262/264, Tennessee). Added 2026-12-31: limits at 65 and over and with a disability, all 51 rows read in MACPAC MACStats Exhibit 37 (December 2026); Georgia Pathways, 19 to 64 up to 100% of poverty, read in CMS's renewal letter of 2026-12-21",
         "source": "tools/oracle_programs.py (PolicyEngine US 2.68, 2026-10)"
       },
       "contact_manual": {
@@ -824,9 +824,9 @@
       "url_status": null,
       "phone_on_page": null,
       "rules": {
-        "checked": null,
-        "kind": "no_income_test",
-        "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
+        "checked": "2026-12-31",
+        "how": "2026 limits read in Rev. Proc. 2025-32, section 4.06: no credit from $19,540, $51,593, $58,629 or $62,974 for a single filer with none, one, two or three or more children, and from $26,820, $58,863, $65,899 or $70,244 filing jointly",
+        "source": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf"
       },
       "contact_manual": {
         "checked": "2026-11-02",
@@ -902,9 +902,9 @@
       "phone_on_page": true,
       "form_url_status": null,
       "rules": {
-        "checked": null,
-        "kind": "no_income_test",
-        "why": "The app computes no income test for this program. Its text says who it serves and the program decides."
+        "checked": "2026-12-31",
+        "how": "Income under 150 percent of poverty for the family's size, read in 42 CFR 423.773 (a)(1) and (b)(1), in force since plan year 2024",
+        "source": "https://www.ecfr.gov/current/title-42/section-423.773"
       }
     },
     "ship-rule": {

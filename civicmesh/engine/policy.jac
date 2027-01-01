@@ -126,6 +126,28 @@ glob MEDICAID_NOT_EXPANDED: list = ["AL", "FL", "GA", "KS", "MS", "SC", "TN", "T
 # Exhibit 36, 2025). A single "under 40%" figure was wrong both ways (Texas
 # 15%, Tennessee 105%; found by tools/oracle_programs.py).
 glob MEDICAID_PARENT_PCT: dict = {"AL": 18, "FL": 26, "GA": 29, "KS": 38, "MS": 21, "SC": 67, "TN": 105, "TX": 15, "WI": 100, "WY": 43};
+# Medicaid at 65 and over, % of poverty for one person: the highest of a state's
+# SSI or 209(b) level, its poverty-level option and its medically needy level
+# (MACPAC MACStats, Exhibit 37, December 2026). States that don't count some
+# income reach a little higher. Arizona is one, left at 75 as MACPAC lists it.
+# One flat "100%" was too high in 31 states and too low in three.
+glob MEDICAID_65_PCT: dict = {
+    "AL": 75, "AK": 60, "AZ": 75, "AR": 80, "CA": 138, "CO": 75, "CT": 64, "DE": 75, "DC": 100, "FL": 88, "GA": 75, "HI": 100, "ID": 77,
+    "IL": 100, "IN": 100, "IA": 75, "KS": 75, "KY": 75, "LA": 75, "ME": 100, "MD": 75, "MA": 100, "MI": 100, "MN": 100, "MS": 75,
+    "MO": 85, "MT": 75, "NE": 100, "NV": 75, "NH": 76, "NJ": 100, "NM": 75, "NY": 138, "NC": 100, "ND": 90, "OH": 75, "OK": 100,
+    "OR": 75, "PA": 100, "RI": 100, "SC": 100, "SD": 75, "TN": 75, "TX": 75, "UT": 100, "VT": 112, "VA": 80, "WA": 75, "WV": 75, "WI": 100, "WY": 75
+};
+# States where medical bills can bring someone 65+ or disabled under the line
+# (the "medically needy" column of the same exhibit).
+glob MEDICAID_SPEND_DOWN: list = [
+    "AR", "CA", "CT", "DC", "FL", "GA", "HI", "IL", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN",
+    "MO", "MT", "NE", "NH", "NJ", "NY", "NC", "ND", "PA", "RI", "UT", "VT", "VA", "WA", "WV", "WI"
+];
+# Georgia Pathways: adults 19-64 up to 95% of poverty, effectively 100%, not
+# otherwise eligible, under the federal work rule from January 1, 2027 to
+# December 31, 2031 (CMS renewal letter, December 21, 2026).
+glob MEDICAID_65_SOURCE: str = "MACPAC, MACStats Exhibit 37 (December 2026)";
+glob GA_PATHWAYS_SOURCE: str = "CMS, Georgia Pathways to Coverage renewal, December 21, 2026";
 # Children's coverage through Medicaid or CHIP, whichever reaches higher, % of
 # poverty incl. the 5% disregard (CMS/MACPAC eligibility levels as compiled in
 # PolicyEngine US 2.68; spot-checked against KFF). The one national 255%
@@ -284,7 +306,7 @@ glob PROGRAMS: dict = {
     "ccdf-rule":             {"income": {"basis": "none", "varies": True, "far_over_pct": 500, "far_over_text": "Federal child care aid stops at 85% of state median income, well under this income in every state", "note": "Each state sets its limit, up to 85% of state median income, and many have waiting lists"}, "status": "childcare"},
     "ui-rule":               {"income": {"basis": "none", "varies": True, "note": "It depends on your past wages and your state's rules"}, "status": "ui"},
     "eitc-rule":             {"income": {"basis": "eitc"}, "status": "ssn"},
-    "vita-rule":             {"income": {"basis": "none", "note": "generally for people making about $70,244 or less; sites can set their own limit"}, "status": ""},
+    "vita-rule":             {"income": {"basis": "flat", "limit": 70244, "label": "the usual limit for VITA sites", "source": "IRS, Free tax preparation", "note": "sites can set their own limit"}, "status": ""},
     "aca-rule":              {"income": {"basis": "fpl", "pct": 400, "note": "savings run from 100% to 400% of poverty; below 100% most people need Medicaid, and above 400% you can still buy a plan at full price"}, "status": "aca"},
     "expungement-rule":      {"income": {"basis": "fpl", "pct": 200, "typical": True, "note": "varies by clinic"}, "status": ""},
     "aba-fla-rule":          {"income": {"basis": "fpl", "pct": 250, "typical": True, "note": "each state sets the limit"}, "status": ""},
@@ -335,6 +357,22 @@ def medicaid_work_note(state: str = "") -> str {
     }
     if not state { return "Most states have" + pause + "; tell me your state to check yours. " + rule; }
     return rule;
+}
+
+"""65 or over, or "I'm a senior" with no age: most people who say so are 65+."""
+def medicaid_by_age(profile: dict) -> bool {
+    age = int(profile.get("age", 0) or 0);
+    return age >= 65 or (age <= 0 and "senior" in list(profile.get("flags", [])));
+}
+
+"""A parent the work rules can still reach: P.L. 119-21 exempts parents only
+while a child is under 14, and the engine isn't told the ages. So the note is a
+condition ("if your youngest child is 14 or older"), never this parent's limit."""
+def _work_rule_from_14(profile: dict, lo: int) -> bool {
+    flags = list(profile.get("flags", []));
+    if "children" not in flags or "pregnant" in flags or "disabled" in flags { return False; }
+    age = int(profile.get("age", 0) or 0);
+    return (lo <= age and age <= 64) if age > 0 else "senior" not in flags;
 }
 
 """Whether a work rule's note should be shown: an adult of working age with
@@ -442,12 +480,21 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
     }
     if basis == "eitc" {
         kids = "children" in list(profile.get("flags", []));
+        # How many children and how they file aren't known: under `sure` every
+        # family qualifies, over `ceiling` (three children, filing jointly) none does.
         return {
+            "sure": 51593 if kids else 19540, "ceiling": 70244 if kids else 26820, "from_work": True,
             "limit": 62974 if kids else 19540,
             "label": "the 2026 limit for a single filer with " + ("three or more children" if kids else "no children"),
             "per_person": 0, "assumed_household": False, "typical": True, "blocked": "",
             "source": "IRS Rev. Proc. 2025-32",
             "note": ("$51,593 with one child and $58,629 with two; " if kids else "") + "about $7,270 higher for a married couple filing jointly, and you need income from work"
+        };
+    }
+    if basis == "flat" {
+        return {
+            "limit": int(inc["limit"]), "label": str(inc["label"]), "per_person": 0, "assumed_household": False,
+            "source": str(inc.get("source", "")), "note": note, "typical": True, "blocked": ""
         };
     }
     hh = int(profile.get("household_size", 0) or 0);
@@ -459,15 +506,21 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
     pct = float(inc.get("pct", 100));
     typical = bool(inc.get("typical", False));
     # A pregnant woman counts as herself plus the expected child for Medicaid
-    # (42 CFR 435.603(b)) and for WIC (7 CFR 246.7(d)(2)(viii)).
-    pregnant = "pregnant" in list(profile.get("flags", [])) and str(rule_id) in ["medicaid-rule", "wic-rule"];
+    # (42 CFR 435.603(b)), for CHIP, which uses the same rule (42 CFR 457.315(a)),
+    # and for WIC (7 CFR 246.7(d)(2)(viii)).
+    pregnant = "pregnant" in list(profile.get("flags", [])) and str(rule_id) in ["medicaid-rule", "wic-rule", "chip-rule"];
     if pregnant { n = n + 1; }
     if str(rule_id) == "chip-rule" and state in CHILD_COVERAGE_PCT {
         pct = float(CHILD_COVERAGE_PCT[state]);
         note = str(STATE_NAMES.get(state, state)) + " covers children up to " + str(int(pct)) + "% of poverty through Medicaid or CHIP";
         typical = False;
     }
+    if str(rule_id) == "chip-rule" and pregnant {
+        # 435.603(b): for the rest of the family this is the state's choice.
+        note = note + "; for children you already have, each state decides whether the baby on the way counts";
+    }
     blocked = "";
+    floor = 0;
     who = "a household of " + str(n) + (" (counting the baby on the way)" if pregnant else "");
     if basis == "ami" {
         loc = local_ami(str(profile.get("city", "")), pct, n);
@@ -488,23 +541,41 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
             pct = float(PREGNANCY_MEDICAID_PCT.get(state, 200));
             typical = state not in PREGNANCY_MEDICAID_PCT;
             note = (str(STATE_NAMES.get(state, state)) + " covers pregnant women up to " + str(int(pct)) + "% of poverty through Medicaid; some states go higher through CHIP") if state in PREGNANCY_MEDICAID_PCT else "pregnancy limits are set by each state, from 138% to over 300% of poverty; 200% is typical — tell me your state";
-        } elif basis == "medicaid" and int(profile.get("age", 0) or 0) >= 65 {
-            # Over-65s aren't in the expansion group. Ohio and Texas use the SSI
-            # level, about 74% of poverty, and others go to 100% (MACPAC Exhibit 37).
-            pct = 100.0;
-            note = "People 65 and over aren't in the Medicaid expansion. Limits run from about 74% to 100% of poverty depending on the state, with a savings limit too. Ask about a Medicare Savings Program, which reaches higher incomes";
+        } elif basis == "medicaid" and medicaid_by_age(profile) {
+            # Over-65s aren't in the expansion group (MACPAC Exhibit 37).
+            pct = float(MEDICAID_65_PCT.get(state, 100));
+            note = (("In " + str(STATE_NAMES.get(state, state)) + " the limit at 65 and over is about " + str(int(pct)) + "% of poverty for one person") if state in MEDICAID_65_PCT else "People 65 and over aren't in the Medicaid expansion; limits run from about 60% to 138% of poverty depending on the state") + ". Some income isn't counted, and there is a savings limit too in most states";
+            if state in MEDICAID_SPEND_DOWN { note = note + ". If you're over, medical bills can bring you under the line"; }
+            note = note + ". Ask about a Medicare Savings Program too, which reaches higher incomes";
+            if state in MEDICAID_NOT_EXPANDED and "children" in list(profile.get("flags", [])) { pct = max(pct, float(MEDICAID_PARENT_PCT.get(state, 0))); }
+            # Couples have their own line, a little higher per person.
+            typical = state not in MEDICAID_65_PCT or n > 1;
         } elif basis == "medicaid" {
             flags = list(profile.get("flags", []));
+            age = int(profile.get("age", 0) or 0);
             has_kids = "children" in flags or "pregnant" in flags or n >= 2 and "family" in flags;
-            covered_group = "pregnant" in flags or "senior" in flags or "disabled" in flags;
-            if state in MEDICAID_NOT_EXPANDED and not covered_group {
-                sname = str(STATE_NAMES.get(state, state));
+            sname = str(STATE_NAMES.get(state, state));
+            if 0 < age and age < 19 {
+                pct = float(CHILD_COVERAGE_PCT.get(state, 255));
+                typical = state not in CHILD_COVERAGE_PCT;
+                note = (sname + " covers" if state in CHILD_COVERAGE_PCT else "States cover") + " children under 19 " + ("up to " + str(int(pct)) + "% of poverty" if state in CHILD_COVERAGE_PCT else "up to at least 133% of poverty, and most go past 200%,") + " through Medicaid or CHIP";
+            } elif state in MEDICAID_NOT_EXPANDED and "disabled" in flags {
+                # SSI-related Medicaid; Arkansas and Massachusetts, whose lines
+                # differ for a disability, both expanded and use 138%.
+                pct = float(MEDICAID_65_PCT.get(state, 75));
+                if has_kids { pct = max(pct, float(MEDICAID_PARENT_PCT.get(state, 0))); }
+                note = sname + " did not expand Medicaid. With a disability the limit is about " + str(int(pct)) + "% of poverty for one person; some income isn't counted, and there is a savings limit too in most states" + (". If you're over, medical bills can bring you under the line" if state in MEDICAID_SPEND_DOWN else "");
+                typical = n > 1;
+            } elif state == "GA" {
+                pct = 100.0;
+                note = "Georgia did not expand Medicaid" + (": parents qualify up to 29% of poverty" if has_kids else "") + ". Georgia Pathways covers adults 19–64 up to 100% of poverty who show 80 hours a month of work, school or volunteering, or are exempt" + (", and children usually qualify through Medicaid or CHIP" if has_kids else "");
+            } elif state in MEDICAID_NOT_EXPANDED {
                 if state == "WI" {
                     pct = 100.0;
                     note = "Wisconsin covers adults up to 100% of poverty without the ACA expansion";
                 } elif has_kids {
                     pct = float(MEDICAID_PARENT_PCT.get(state, 40));
-                    note = sname + " did not expand Medicaid: parents qualify up to " + str(int(pct)) + "% of poverty" + (" (Georgia Pathways reaches 100% with 80 hours a month of work)" if state == "GA" else "") + ", and children usually qualify through Medicaid or CHIP";
+                    note = sname + " did not expand Medicaid: parents qualify up to " + str(int(pct)) + "% of poverty, and children usually qualify through Medicaid or CHIP";
                 } else {
                     blocked = sname + " did not expand Medicaid, so adults without children, a disability or a pregnancy generally can't get it at any income. ACA Marketplace subsidies start at 100% of the poverty line; below that, a community health center (sliding-scale fees) is the fallback";
                     note = blocked;
@@ -513,14 +584,22 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
                 note = "ACA expansion adults; children and pregnant women qualify at higher incomes";
                 work = medicaid_work_note(state) if _work_rule_applies(profile, 19) else "";
                 if work { note = note + ". " + work; }
+                elif _work_rule_from_14(profile, 19) {
+                    start = str(MEDICAID_WORK_START.get(state, MEDICAID_WORK_DATE));
+                    note = note + ". " + ("From " + _long_date(start) + ", if" if policy_today() < start else "If") + " your youngest child is 14 or older, the Medicaid work rule can apply to you too (P.L. 119-21 §71119)";
+                }
             }
         }
+        # Marketplace savings start at the poverty line itself (26 CFR 1.36B-2(b)(1)).
+        if str(rule_id) == "aca-rule" { floor = int(round(fpl_annual(n, state, "aca-rule"))); }
         if str(rule_id) == "snap-rule" {
             (spct, snote) = snap_gross_pct(profile);
             pct = float(spct);
             note = snote + "; a household with someone 60+ or disabled skips the gross test (the net test still applies)";
             if _work_rule_applies(profile, 18) {
                 note = note + ". " + SNAP_TIME_LIMIT_NOTE;
+            } elif _work_rule_from_14(profile, 18) {
+                note = note + ". If your youngest child is 14 or older, SNAP's time limit for adults can apply to you too (P.L. 119-21 §10102; the SNAP office decides exemptions)";
             }
         }
         limit = int(round(fpl_annual(n, state, str(rule_id)) * pct / 100.0));
@@ -529,8 +608,11 @@ def income_limit(rule_id: str, profile: dict, flat_fallback: int = 0) -> dict {
         label = str(int(pct)) + "% of the " + year + " poverty line for " + who;
         source = "HHS " + year + " poverty guidelines" + (" (" + str(STATE_NAMES.get(state, state)) + " table)" if state in ["AK", "HI"] else "") + ("; " + SNAP_BBCE_SOURCE if str(rule_id) == "snap-rule" else "");
         if basis == "medicaid" and pregnant { source = source + "; " + PREGNANCY_SOURCE; }
+        elif basis == "medicaid" and (medicaid_by_age(profile) or "With a disability" in note) { source = source + "; " + MEDICAID_65_SOURCE; }
+        elif basis == "medicaid" and "Georgia Pathways" in note { source = source + "; " + GA_PATHWAYS_SOURCE; }
     }
     return {
+        "floor": floor,
         "limit": limit, "label": label, "per_person": per, "assumed_household": assumed,
         "source": source, "note": note, "typical": typical, "blocked": blocked,
         "max_household": int(inc.get("max_household", 0) or 0)
@@ -708,6 +790,15 @@ def program_gates(rule_id: str, profile: dict) -> list {
         }
         if age > 0 and not has_kids and (age < 25 or age >= 65) {
             out.append({"status": "unmet", "detail": "Without a qualifying child, the EITC is for ages 25 to 64", "source": "IRS, Who qualifies for the EITC"});
+        }
+    }
+    # Georgia Pathways asks for hours the engine isn't told about, so the state
+    # decides. Parents under 29% of poverty don't need it.
+    if rule_id == "medicaid-rule" and state == "GA" and "disabled" not in flags and "pregnant" not in flags and not medicaid_by_age(profile) and not (0 < age and age < 19) {
+        inc_ga = int(profile.get("income_annual", -1));
+        n_ga = max(1, int(profile.get("household_size", 0) or 0));
+        if not ("children" in flags and 0 <= inc_ga and inc_ga <= fpl_annual(n_ga, "GA") * float(MEDICAID_PARENT_PCT["GA"]) / 100.0) {
+            out.append({"status": "unknown", "detail": "Through Georgia Pathways you show 80 hours a month of work, school or volunteering, or that you're exempt. The state decides", "source": GA_PATHWAYS_SOURCE});
         }
     }
     if rule_id == "tanf-rule" and "no_children" in flags and not has_kids {

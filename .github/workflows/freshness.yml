@@ -3,7 +3,7 @@ name: Catalog freshness
 # Every link and phone number against the program's own page, weekly, so the
 # catalog doesn't go stale all at once. A bot shield only reads "unconfirmed";
 # a 404, or a number gone from a page that answers, fails this and opens an issue.
-# The same for the hosted models behind the optional AI summary: two were retired
+# The same for yearly figures nobody has updated, and for the hosted models behind the optional AI summary: two were retired
 # in 2026-11 and nobody noticed for a month. GitHub stops schedules in a public
 # repository after 60 days without activity (docs/MAINTENANCE.md).
 on:
@@ -42,6 +42,26 @@ jobs:
         run: |
           { echo "The weekly catalog check failed. A person should look before anyone is sent to a dead number."; echo; echo '```'; grep CHANGED contacts.txt || true; echo '```'; echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > body.md
           gh issue create --title "Catalog check failed $(date -u +%F)" --body-file body.md
+
+  figures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: No yearly figure is overdue
+        run: |
+          set -o pipefail
+          python3 civicmesh/tools/check_figures.py | tee figures.txt
+      - name: Open an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "A yearly figure (poverty line, SNAP, SSI and so on) needs its new row in civicmesh/engine/policy.jac. Until then the app shows last year's limit. See docs/MAINTENANCE.md."; echo; echo '```'; cat figures.txt; echo '```'; echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > body.md
+          gh issue create --title "Yearly figure overdue $(date -u +%F)" --body-file body.md
 
   models:
     runs-on: ubuntu-latest

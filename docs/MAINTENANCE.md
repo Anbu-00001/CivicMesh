@@ -118,6 +118,8 @@ Two jobs keep the catalog honest, and CI enforces the first:
   table and the VITA guideline follow the tax year: they come from the IRS's
   October revenue procedure and are still typed in by hand.
   `tests/check_policy.jac` pins all of these, so a change is deliberate.
+  `python3 tools/check_figures.py` lists what is due and when. The weekly
+  workflow runs it and opens an issue once something is overdue.
 - **In June 2027, the Medicaid work rule.** 31 states, counting D.C., have
   chosen not to end anyone's coverage over it through June 30, 2027. The app
   stops saying so on July 1. Re-read

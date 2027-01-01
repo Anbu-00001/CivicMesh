@@ -321,6 +321,8 @@ with entry {
     check(not income_limit("ccdf-rule", {"state": "MA", "household_size": 3, "income_annual": 90000}).get("far_over"), "$90,000 for three could be under Massachusetts' limit");
     ch = state_coverage("medicaid-rule", {"state": "TX", "age": 10}, ["child_status"]);
     check("on the federal list" in str(ch.get("detail", "")) or str(ch.get("status", "")) != "unknown", "Texas covers lawfully present children");
+    # The line above passes on any other status, whatever the text says; this one doesn't.
+    check("Texas is on the federal list" in str(ch.get("detail", "")), "the Texas card says so");
     ms = state_coverage("medicaid-rule", {"state": "MS", "age": 10}, ["child_status"]);
     check("isn't on the federal list" in str(ms.get("detail", "")), "Mississippi isn't on the CMS list for children");
     fl = state_coverage("medicaid-rule", {"state": "FL"}, ["pregnant"]);

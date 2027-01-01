@@ -35,9 +35,10 @@ civicmesh/
 ├── tools/build_hud_limits.py    HUD FY2026 Section 8 limits → data/hud_income_limits.json (106 cities)
 ├── tools/oracle_policyengine.py  SNAP differential against PolicyEngine US (384 households; not in CI)
 ├── tools/oracle_programs.py     Medicaid · CHIP · school meals · WIC income tests against PolicyEngine US (660 households; not in CI)
+├── tools/check_figures.py       which yearly figures are due for a new row (weekly workflow)
 ├── tools/check_contacts.py      each program's page and phone number, checked and dated → data/verification.json
 └── tests/                       eval_engine.jac + the golden*.json suites · eval_external.jac (real posts) ·
-                                 check_messages.jac · check_privacy.jac · check_policy.jac · check_verification.py ·
+                                 check_messages.jac · check_privacy.jac · check_policy.jac · check_answers.jac · check_verification.py ·
                                  test_schema · persona_* · test_privacy_graph (jac test) · e2e_http.py · browser_e2e.py
 .github/workflows/ci.yml         engine · portable (plain Python) · e2e (Docker, logs)
 docs/                            ENGINE.md · EVALUATION.md · HISTORY.md · SECURITY_NOTES.md · MAINTENANCE.md · TRANSLATION_REVIEW.md · DEPLOY.md

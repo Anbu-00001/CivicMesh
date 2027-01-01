@@ -20,9 +20,17 @@ I18N = os.path.join(HERE, "..", "data", "i18n")
 # Reviewed first, and by two people before a catalog is marked "reviewed":
 # a wrong word here can send someone to the wrong place in a crisis.
 SAFETY = [
-    "esc.self_harm", "esc.dv", "esc.call", "esc.interp", "r.safety", "q.dv", "q.homeless",
-    "chip.homeless", "r.unsure", "act.call", "act.in_person", "ui.mt_draft",
-    "q.citizenship", "opt.no_status", "opt.refugee", "opt.green_card",
+    # crisis lines and the safety question; tests/check_crisis_lock.py locks these too
+    "r.emergency", "r.crisis_net", "r.more_lines", "r.safety", "ui.safety_danger", "q.safety",
+    "opt.s_danger", "opt.s_hurt", "opt.s_suicide", "opt.s_child", "opt.s_safe",
+    "esc.emergency", "esc.self_harm", "esc.dv", "esc.child_abuse", "esc.sexual_assault", "esc.trafficking",
+    "esc.call", "esc.interp", "ui.safety_crisis", "ui.safety_home", "ui.safety_text",
+    "q.dv", "q.homeless", "chip.homeless", "ui.quick_exit",
+    # what to do, and what to trust
+    "r.unsure", "act.call", "act.in_person", "ui.mt_draft",
+    # immigration status and privacy: a wrong word here frightens people away
+    "q.citizenship", "opt.no_status", "opt.refugee", "opt.green_card", "ui.charge_title", "ui.charge_body",
+    "ui.private_note", "ui.privacy_1", "ui.privacy_2", "ui.privacy_3", "ui.privacy_4", "ui.privacy_5",
 ]
 
 

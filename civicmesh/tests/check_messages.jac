@@ -31,6 +31,8 @@ with entry {
     keys = required_keys();
     fails: list = [];
     langs = sorted([c for c in cat.keys() if c != "en"]);
+    # With no catalogs loaded every loop below is empty and would pass.
+    if len(langs) < 60 { fails.append("only " + str(len(langs)) + " catalogs loaded besides English"); }
     for code in langs {
         t = cat[code];
         for k in keys {

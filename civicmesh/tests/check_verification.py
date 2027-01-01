@@ -24,6 +24,12 @@ CONTACT_MAX_AGE_DAYS = 183
 def main():
     progs = json.load(open(os.path.join(HERE, "data", "resources.json"), encoding="utf-8"))["resources"]
     ver = json.load(open(os.path.join(HERE, "data", "verification.json"), encoding="utf-8"))["programs"]
+    # The engine's own table: a program it computes an income limit for can't be
+    # filed as "no income test" (the EITC and Extra Help were, until 2026-12-31).
+    policy = open(os.path.join(HERE, "engine", "policy.jac"), encoding="utf-8").read()
+    basis = dict(re.findall(r'"([\w-]+-rule)":\s*\{"income": \{"basis": "(\w+)"', policy))
+    if len(basis) < 40:
+        sys.exit(f"  FAIL: read only {len(basis)} income rules from engine/policy.jac; the table's layout changed")
     today = datetime.date.today()
     fails = []
     confirmed = rules = 0
@@ -41,6 +47,8 @@ def main():
         if rec.get("contact_result") == "confirmed" or rec.get("contact_manual"):
             confirmed += 1
         rule_date = (rec.get("rules") or {}).get("checked")
+        if (rec.get("rules") or {}).get("kind") == "no_income_test" and basis.get(rid, "none") != "none":
+            fails.append(f"{rid}: filed as having no income test, but the engine computes one")
         if not rule_date and (rec.get("rules") or {}).get("kind") not in ("no_income_test", "state_set"):
             fails.append(f"{rid}: rules neither checked nor marked as having no rule to check")
         if rule_date:
@@ -61,7 +69,10 @@ def main():
             fails.append(f"{p['eligibility']['rule_id']}: phone {phone} is shown but neither confirmed nor checked by hand")
     esc = open(os.path.join(HERE, "walkers", "escalation.jac"), encoding="utf-8").read()
     leads = esc[esc.index("glob LEADS"):esc.index("};", esc.index("glob LEADS"))]
-    for phone in re.findall(r'^\s*"\w+": \("[^"]*", "([^"]*)"', leads, re.M):
+    lead_phones = re.findall(r'^\s*"\w+": \("[^"]*", "([^"]*)"', leads, re.M)
+    if len(lead_phones) < 6:
+        fails.append(f"read only {len(lead_phones)} escalation leads; the table's layout changed, so their numbers went unchecked")
+    for phone in lead_phones:
         if phone not in checked:
             fails.append(f"escalation lead {phone} is not a checked catalog number")
     stale = set(ver) - {p["eligibility"]["rule_id"] for p in progs}

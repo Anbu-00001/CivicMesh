@@ -46,6 +46,7 @@ jac run tests/check_messages.jac          # every catalog against the English so
 jac run tests/check_privacy.jac           # what the scrubber catches, keeps, and is known to miss
 jac run tests/check_narration_guard.jac   # invented program names, promises, words that send someone away from help, links read aloud
 jac run tests/check_policy.jac            # dated rules against published figures: SNAP, the Medicaid work rule by state, P.L. 119-21, SSI, EITC
+jac run tests/check_answers.jac           # whole answers: a next step, fair yes/maybe/no, the crisis line first, 911 and 988 in every language
 jac run tests/check_prior.jac             # the client-held profile: ranges, and flags the person's own words must support
 rm -rf .jac/data && jac test tests/test_privacy_graph.jac   # also test_schema and persona_*; clean store, see docs/MAINTENANCE.md
 jac run tests/eval_external.jac           # real posts, downloaded on the first run; measured, not gated

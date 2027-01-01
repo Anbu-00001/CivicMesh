@@ -135,6 +135,17 @@ glob TOPIC_ALSO: dict = {"crisis": ["mental_health"]};
 # Programs whose eligibility the engine can't test from a chat: income and asset
 # limits set by a state, a Tribe or an office, a disaster declaration, service history.
 glob OFFICE_CHECKS: list = ["medicare-rule", "msp-rule", "extra-help-rule", "va-health-rule", "ihs-rule", "fdpir-rule", "lifeline-rule", "fema-rule", "head-start-rule", "sun-bucks-rule"];
+# A "typical" limit is a guide, so a little over it stays a maybe. This many
+# times over it is a no: $300,000 a year read "possible" for a food pantry.
+# Not public defenders: a judge decides who can afford a lawyer.
+glob TYPICAL_FAR_OVER: float = 2.0;
+glob TYPICAL_STAYS_OPEN: list = ["pd-rule"];
+# The limit is on the card, but the tier doesn't wait for an income: these
+# programs send no one away for not having said it.
+glob INCOME_NOT_ASKED: list = ["msp-rule", "extra-help-rule", "vita-rule"];
+# A baby or toddler and nothing that says school age: school meals become a question.
+glob BABY_RE: str = "\\b(?:baby|babies|newborns?|infants?|toddlers?|beb[eé]s?|reci[eé]n nacid[oa]s?)\\b|\\b\\d{1,2}[- ]?(?:months?|mo|meses)[- ]?old\\b|\\bde \\d{1,2} meses\\b";
+glob SCHOOL_AGE_RE: str = "\\b(?:kids|children|sons|daughters|teen\\w*|school\\w*|grade|ni[nñ][oa]s|hij[oa]s|escuela)\\b|\\b(?:[5-9]|1[0-8])[- ]?(?:years?|yrs?|a[nñ]os)\\b";
 glob POISON_HAZARD: str = "swallow|ingest|drank|overdos|poison|bleach|detergent|laundry pod|antifreeze|drain cleaner|button batter|too many|took (?:a lot|a bunch|all|some)|ate (?:some|the|my|a )|got into";
 # A young person who ran away or isn't safe at home, or a parent whose child
 # ran away: the National Runaway Safeline serves both, alongside Childhelp
@@ -283,6 +294,9 @@ def cf_text(key: str, lang: str, a: str = "", b: str = "") -> str {
         # non-expansion state leaves the health center as the only fallback.
         return "su estado no amplió Medicaid. Los subsidios del Mercado de Salud empiezan en el 100% del nivel de pobreza; por debajo, un centro de salud comunitario (tarifa según ingresos) es la alternativa" if es else "your state didn't expand Medicaid. ACA Marketplace subsidies start at 100% of the poverty line; below that, a community health center (sliding-scale fees) is the fallback";
     }
+    if key == "savings_floor" {
+        return ("estos descuentos empiezan en " + a + " al año. Si espera ganar al menos eso, puede recibirlos; por debajo, pruebe Medicaid o un centro de salud comunitario") if es else ("these savings start at " + a + " a year. If you expect to earn at least that, you can get them; under it, try Medicaid or a community health center");
+    }
     if key == "household" {
         return ("calificaría con un hogar de " + a + " personas o más") if es else ("you'd qualify with a household of " + a + " or more");
     }
@@ -341,10 +355,27 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
         basis = str(lim["label"]) + " (" + usd(limit) + "/yr)";
         if lim.get("assumed_household") and per > 0 {
             basis = basis + (", " + usd(limit + per) + "/yr for a couple" if int(lim.get("max_household", 0) or 0) == 2 else ", +" + usd(per) + " per extra person");
-            if "household" not in asks and not (income < 0 and rule_id in ["msp-rule", "extra-help-rule"]) { asks.append("household"); }
+            if "household" not in asks and not (income < 0 and rule_id in INCOME_NOT_ASKED) { asks.append("household"); }
         }
         cr: dict = {};
-        if income < 0 and rule_id in ["msp-rule", "extra-help-rule"] {
+        floor = int(lim.get("floor", 0) or 0);
+        no_work = income == 0 or (income > 0 and "unearned_income" in flags);
+        if floor > 0 and 0 <= income and income < floor {
+            # Marketplace savings start at the poverty line; under it most states
+            # have Medicaid instead. The one-person line is the lowest, so this
+            # holds whatever the household size.
+            cr = _crit("income", "Income", "unmet", 0.0, W_INCOME, True, usd(income) + "/yr is under " + usd(floor) + "/yr, where these savings start (100% of the poverty line" + (" for one person)" if lim.get("assumed_household") else " for your household)"));
+            cfs.append({"key": "income", "effort": 2.0, "text": cf_text("savings_floor", lang, usd(floor))});
+        } elif lim.get("from_work") and income >= 0 and no_work and income <= int(lim["ceiling"]) {
+            # The EITC is for income from work. Benefits or $0 so far don't rule
+            # out some work in the same year, so it is a question.
+            cr = _crit("income", "Income", "unknown", 0.4, W_INCOME, False, "Limit: " + basis + " — it takes some income from work in the year" + (", and you said $0" if income == 0 else "; benefits and pensions don't count"));
+        } elif lim.get("ceiling") and income > int(lim.get("sure", 0)) and income <= int(lim["ceiling"]) {
+            cr = _crit("income", "Income", "unknown", 0.5, W_INCOME, False, "Limit: " + basis + " — " + ("whether " + usd(income) + "/yr is under yours depends on how many children you have and whether you file jointly" if "children" in flags else usd(income) + "/yr is under the limit only for a married couple filing jointly"));
+        } elif lim.get("ceiling") and income > int(lim["ceiling"]) {
+            cr = _crit("income", "Income", "unmet", 0.0, W_INCOME, True, usd(income) + "/yr is over the highest limit, " + usd(int(lim["ceiling"])) + "/yr for a married couple filing jointly" + (" with three or more children" if "children" in flags else ""));
+            cfs.append({"key": "income", "effort": (income - limit) / float(limit), "text": cf_text("income", lang, usd(int(lim["ceiling"])), usd(income - int(lim["ceiling"])))});
+        } elif income < 0 and rule_id in INCOME_NOT_ASKED {
             # The limit is stated, but until income is known the card stays
             # where the rest puts it, as before the limits were added (D9).
             cr = _crit("income", "Income", "unknown", 1.0, 0.0, False, "Limit: " + basis + " — income not mentioned yet");
@@ -372,7 +403,23 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
             cfs.append({"key": "household", "effort": 1.0, "text": cf_text("household", lang, str(need_n))});
         } else {
             cr = _crit("income", "Income", "unmet", sigmoid(INCOME_K * (limit - income) / float(limit)), W_INCOME, False, usd(income) + "/yr is over " + basis);
-            cfs.append({"key": "income", "effort": (income - limit) / float(limit), "text": cf_text("income", lang, usd(limit), usd(income - limit))});
+            if lim.get("assumed_household") and per > 0 and not lim.get("max_household") {
+                # Over the line for eight people, household size unknown. "You'd
+                # qualify under $29,526" is the one-person line, wrong for a family.
+                fits = 1 + int(math.ceil((income - limit) / float(per)));
+                cr["detail"] = usd(income) + "/yr is over the limit unless your household has " + str(fits) + " or more people (" + basis + ")";
+                if not (rule_id == "medicaid-rule" and ("senior" in flags or "disabled" in flags)) {
+                    cr["hard"] = True;
+                    cr["score"] = 0.0;
+                }
+                cfs.append({"key": "household", "effort": 5.0, "text": cf_text("household", lang, str(fits))});
+            } else {
+                cfs.append({"key": "income", "effort": (income - limit) / float(limit), "text": cf_text("income", lang, usd(limit), usd(income - limit))});
+            }
+            if lim.get("typical") and rule_id not in TYPICAL_STAYS_OPEN and income > limit * TYPICAL_FAR_OVER and not (rule_id == "medicaid-rule" and ("senior" in flags or "disabled" in flags)) {
+                cr["hard"] = True;
+                cr["score"] = 0.0;
+            }
             # A known income over a strict limit is a "no", not a "maybe"
             # (outside judge, 2026-10-28: $360,000 a year read "possible" for
             # legal aid). Legal aid can stretch to 200% with expenses; Medicaid
@@ -450,7 +497,10 @@ def score_resource(resource: dict, rule: dict, profile: dict, message: str, lang
     if amax > 0 and amax <= 19 {
         # Children's program: the age limit applies to the kids, not the parent.
         band = "ages " + str(amin) + "–" + str(amax);
-        if "children" in flags or int(profile.get("household_size", 0)) >= 2 and re.search(TARGETS["children"][0], low_msg) {
+        if amin >= 5 and re.search(BABY_RE, low_msg) and not re.search(SCHOOL_AGE_RE, low_msg) and not (0 < int(profile.get("age", 0)) and int(profile.get("age", 0)) <= amax) {
+            crits.append(_crit("age", "Children", "unknown", 0.5, 0.0, True, "For children in school, " + band));
+            targeted_unconfirmed = True;
+        } elif "children" in flags or int(profile.get("household_size", 0)) >= 2 and re.search(TARGETS["children"][0], low_msg) {
             crits.append(_crit("age", "Children", "met", 1.0, 0.0, True, "For your children (" + band + ")", "why.children"));
         } elif int(profile.get("age", 0)) > 0 and int(profile.get("age", 0)) <= amax {
             crits.append(_crit("age", "Age", "met", 1.0, 0.0, True, str(profile.get("age", 0)) + " fits " + band));
@@ -650,6 +700,28 @@ items: [{"resource": {...}, "rule": {...}, "form": {...}}] for the whole graph.
 Crisis lines (988, DV hotline) are pinned first when the message shows risk.
 """
 def rank_resources(items: list, profile: dict, message: str, limit: int = 6, lang: str = "en") -> dict {
+    out = _rank(items, profile, message, limit, lang);
+    # "I have no money" with no job loss, taxes or disability named: every cash
+    # program is for one of those, so the list came back empty and nothing was
+    # asked. SNAP and food help work like money, and SSI, SSDI and TANF turn on
+    # a disability or children at home, so rank food too and ask about those.
+    if str(profile.get("category", "")) != "money" or [s for s in out["ranked"] if not s["pinned"]] { return out; }
+    second = dict(profile);
+    second["secondary"] = list(profile.get("secondary", []) or []) + ["food"];
+    out = _rank(items, second, message, limit, lang);
+    flags = list(profile.get("flags", []));
+    if out["ask"]["blocked"] { return out; }
+    answered = list(profile.get("answered", []));
+    for (key, known) in [("disability", ["disabled"]), ("children", ["children", "no_children", "pregnant"])] {
+        if key not in answered and not [f for f in known if f in flags] {
+            out["ask"] = {"key": key, "gain": 1.0, "affects": 2, "blocked": False};
+            break;
+        }
+    }
+    return out;
+}
+
+def _rank(items: list, profile: dict, message: str, limit: int, lang: str) -> dict {
     flags = list(profile.get("flags", []));
     scored: list = [];
     for it in items {
@@ -762,7 +834,8 @@ def rank_resources(items: list, profile: dict, message: str, limit: int = 6, lan
         "all_count": len(scored),
         "tiers": tiers,
         "near_misses": near_misses,
-        "ask": {"key": ask_key, "gain": round(ask_gain, 3), "affects": affected}
+        # `blocked`: a danger turn asks nothing.
+        "ask": {"key": ask_key, "gain": round(ask_gain, 3), "affects": affected, "blocked": crisis}
     };
 }
 

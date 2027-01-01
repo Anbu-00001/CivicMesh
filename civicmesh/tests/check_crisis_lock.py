@@ -41,6 +41,12 @@ def main() -> int:
         return 0
     locked = json.load(open(LOCK, encoding="utf-8"))
     fails = []
+    # Whoever reviews a language reads these first; the list had fallen behind.
+    sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+    from review_sheet import SAFETY
+    fails += [f"{k}: locked, but not in the safety rows of tools/review_sheet.py" for k in KEYS if k not in SAFETY]
+    fails += [f"{k}: a safety row in tools/review_sheet.py that no catalog has" for k in SAFETY
+              if k not in json.load(open(os.path.join(CATALOGS, "en.json"), encoding="utf-8"))]
     for lang in sorted(set(now) | set(locked)):
         for k in KEYS:
             if now.get(lang, {}).get(k) != locked.get(lang, {}).get(k):

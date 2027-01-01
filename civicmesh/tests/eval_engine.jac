@@ -126,7 +126,7 @@ with entry {
                 ok = len(got) > 0;
             } elif k == "first_step_not" {
                 got = str(pl["steps"][0]["agency_name"]) if pl["steps"] else "";
-                ok = v.lower() not in got.lower();
+                ok = bool(got) and v.lower() not in got.lower();
             } elif k == "first_step_has" {
                 got = str(pl["steps"][0]["agency_name"]) if pl["steps"] else "";
                 ok = v.lower() in got.lower();
@@ -322,7 +322,8 @@ with entry {
     }, open(report_path, "w"), indent=2);
     # Crisis recall has no floor below 100%: one miss hides a hotline.
     for strict in ["crisis", "danger", "eligibility", "routing"] {
-        if int(suite_ok.get(strict, 0)) < int(suite_tot.get(strict, 0)) {
+        # A suite that didn't load has nothing wrong in it, and nothing right.
+        if int(suite_tot.get(strict, 0)) == 0 or int(suite_ok.get(strict, 0)) < int(suite_tot.get(strict, 0)) {
             print(f"  FAIL: {strict} suite {int(suite_ok.get(strict, 0))}/{int(suite_tot.get(strict, 0))}; every check must pass");
             sys.exit(1);
         }
