@@ -42,9 +42,12 @@ def due(text):
     hud = int(one(text, r'glob HUD_SOURCE: str = "HUD FY(\d{4})', "HUD's year"))
     eitc = int(one(text, r'"the (\d{4}) limit for a single filer', "the EITC year"))
     hold = one(text, r'glob MEDICAID_WORK_HOLD_UNTIL: str = "([\d-]+)"', "the Medicaid work-rule pause")
+    chart = datetime.datetime.strptime(one(text, r"eligibility chart \((\w+ \d+, \d{4})\)", "the date of USDA's SNAP chart"), "%B %d, %Y").date()
     return [
         ("Poverty guidelines", fpl, f"{fpl + 1}-02-15", "HHS, mid-January: aspe.hhs.gov/poverty-guidelines"),
         ("SNAP amounts", f"FY{snap}", f"{snap}-10-01", "USDA cost-of-living memo, August: fns.usda.gov/snap/allotment/cola"),
+        # USDA changes this one whenever a state does, so it is read twice a year.
+        ("SNAP limits by state", f"the chart of {chart}", str(chart + datetime.timedelta(days=183)), "USDA: fns.usda.gov/snap/broad-based-categorical-eligibility"),
         ("SSI payment and SSDI earnings limit", ssa, f"{ssa + 1}-01-01", "SSA notice in the Federal Register, October"),
         ("Medicare Savings Program savings limits", msp, f"{msp + 1}-01-01", "CMS bulletin, November"),
         # Tax year N is filed in N+1, so its limits stay current a year longer.

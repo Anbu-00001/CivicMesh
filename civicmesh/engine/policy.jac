@@ -191,31 +191,46 @@ glob STATE_NAMES: dict = {
     "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming", "GU": "Guam", "VI": "the U.S. Virgin Islands"
 };
 
-# SNAP gross-income limit by state, % of poverty (USDA FNS "Broad-Based
-# Categorical Eligibility" chart, last updated June 2026). A household under
-# its state's limit is categorically eligible: no net-income or asset test.
-# States not listed (KS MO MS SD TN UT WY) use the federal 130% test. New York
+# SNAP gross-income limit by state, % of poverty (USDA's "Broad-Based
+# Categorical Eligibility" chart, updated November 18, 2026). A household under
+# its state's limit is categorically eligible: no net-income test, and no limit
+# on savings outside SNAP_SAVINGS. States not listed (ID IN KS MO MS SD TN UT
+# WY) use the federal tests; Idaho and Indiana left the chart in 2026. New York
 # depends on the household (200% with dependent-care costs, 150% with
 # earnings, else 130%); Arkansas is 165% only for elderly/disabled households.
 glob SNAP_BBCE: dict = {
     "AL": 130, "AK": 200, "AZ": 200, "AR": 130, "CA": 200, "CO": 200, "CT": 200, "DE": 200, "DC": 200,
-    "FL": 200, "GA": 130, "GU": 165, "HI": 200, "ID": 130, "IL": 165, "IN": 130, "IA": 160, "KY": 200,
+    "FL": 200, "GA": 130, "GU": 165, "HI": 200, "IL": 165, "IA": 160, "KY": 200,
     "LA": 200, "ME": 200, "MD": 200, "MA": 200, "MI": 200, "MN": 200, "MT": 200, "NE": 165, "NV": 200,
     "NH": 200, "NJ": 185, "NM": 200, "NY": 150, "NC": 200, "ND": 200, "OH": 130, "OK": 130, "OR": 200,
-    "PA": 200, "RI": 185, "SC": 130, "TX": 165, "VT": 185, "VI": 175, "VA": 200, "WA": 200, "WV": 200,
+    "PA": 200, "RI": 185, "SC": 130, "TX": 165, "VT": 185, "VI": 200, "VA": 200, "WA": 200, "WV": 200,
     "WI": 200
 };
-glob SNAP_BBCE_SOURCE: str = "USDA FNS broad-based categorical eligibility chart (June 2026)";
+glob SNAP_BBCE_SOURCE: str = "USDA broad-based categorical eligibility chart (November 18, 2026)";
+# The states on the chart that still limit savings. Nebraska counts liquid
+# assets, Texas leaves out most of one vehicle, Arkansas's limit is for twelve
+# months, and Louisiana uses the federal limits (in SNAP_YEARS).
+glob SNAP_SAVINGS: dict = {"AR": "$5,500", "NE": "$25,000", "TX": "$5,000", "LA": ""};
 # States whose categorical-eligibility program keeps the net-income test
 # (California: LA County CalFresh manual, MCE 200/130; the others as compiled
 # from state manuals in PolicyEngine US). The second list is for households
 # with someone elderly or disabled. Found by tools/oracle_policyengine.py.
-glob SNAP_BBCE_NET_TEST: list = ["CA", "HI", "IN", "LA", "ND", "RI"];
-glob SNAP_BBCE_NET_TEST_ED: list = ["AL", "CA", "HI", "ID", "IN", "LA", "MN", "ND", "NE", "OK", "RI"];
+glob SNAP_BBCE_NET_TEST: list = ["CA", "HI", "LA", "ND", "RI"];
+glob SNAP_BBCE_NET_TEST_ED: list = ["AL", "CA", "HI", "LA", "MN", "ND", "NE", "OK", "RI"];
 # State-funded minimum benefits: New Jersey $95 for every SNAP household,
 # D.C. $30; Maryland $40 when someone is 62 or older.
 glob SNAP_STATE_MIN: dict = {"NJ": 95, "DC": 30};
 glob SNAP_MD_SENIOR_MIN: int = 40;
+
+"""The savings that rule a household out of SNAP in this state, as words for a
+sentence; "" where savings don't count."""
+def snap_savings(state: str) -> str {
+    if state in SNAP_BBCE and state not in SNAP_SAVINGS {
+        return "";
+    }
+    (most, older) = snap_year()["savings"];
+    return "savings over " + (str(SNAP_SAVINGS.get(state, "")) or f"${most:,} (${older:,} with someone 60 or older or disabled)") + " can rule you out";
+}
 
 """SNAP gross-income limit (% of poverty) for this household's state, and a
 sentence saying where it comes from. Unknown state: the federal 130%."""
@@ -229,14 +244,19 @@ def snap_gross_pct(profile: dict) -> tuple {
     pct = int(SNAP_BBCE.get(state, 130));
     if state == "AR" and ("senior" in flags or "disabled" in flags) { pct = 165; }
     if state == "NY" and "unearned_income" in flags { pct = 130; }
+    savings = snap_savings(state);
     if state not in SNAP_BBCE {
-        return (130, name + " uses the federal 130% gross-income test");
+        return (130, name + " uses the federal 130% gross-income test, and " + savings);
     }
     if pct <= 130 {
-        return (130, name + " keeps the 130% gross-income test");
+        return (130, name + " keeps the 130% gross-income test" + (", and " + savings if savings else ""));
     }
     extra = " (200% with child- or dependent-care costs)" if state == "NY" else "";
-    after = "; the net-income test still applies" if state in SNAP_BBCE_NET_TEST else "; under it there's no net-income or asset test";
+    if state in SNAP_BBCE_NET_TEST {
+        after = "; the net-income test still applies" + (", and " + savings if savings else "");
+    } else {
+        after = "; under it there's no net-income " + ("test, but " + savings if savings else "or asset test");
+    }
     return (pct, name + " raises the gross-income limit to " + str(pct) + "% of poverty" + extra + after);
 }
 
@@ -947,7 +967,8 @@ def policy_sources -> list {
 # USDA's cost-of-living adjustments take effect every October 1. Each year:
 # max allotment for 1–8 people + each extra person; standard deduction for
 # 1–2, 3, 4, 5, 6+ people; the minimum benefit for 1–2 person households;
-# the 18+ person cap (200% of the 4-person max over the 8-person max).
+# the 18+ person cap (200% of the 4-person max over the 8-person max); savings
+# allowed, and with someone 60 or older or disabled (USDA's asset limits).
 # FY2027: USDA memo of 2026-08-21. FY2026 kept so earlier dates reproduce.
 # Alaska is the urban column.
 glob SNAP_YEARS: list = [
@@ -964,7 +985,8 @@ glob SNAP_YEARS: list = [
             "HI": [306, 306, 306, 306, 309, 354]
         },
         "min": {"default": 25, "AK": 31, "HI": 40},
-        "cap18": {"default": 3887, "AK": 4965, "HI": 6289}
+        "cap18": {"default": 3887, "AK": 4965, "HI": 6289},
+        "savings": [3000, 4750]
     },
     {
         "fy": "FY2026", "from": "2025-10-01",
@@ -979,7 +1001,8 @@ glob SNAP_YEARS: list = [
             "HI": [295, 295, 295, 295, 300, 344]
         },
         "min": {"default": 24, "AK": 31, "HI": 40},
-        "cap18": {}
+        "cap18": {},
+        "savings": [3000, 4500]
     }
 ];
 

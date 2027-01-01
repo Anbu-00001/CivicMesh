@@ -370,8 +370,8 @@
         "citizenship_required": false,
         "age_min": 0,
         "age_max": 0,
-        "exceptions": "US citizens and certain qualified non-citizens (LPR with 5-year residency, refugees, asylees) are eligible. Children of immigrants may qualify even if parents do not. ABAWDs face time limits unless exempted.",
-        "criteria_summary": "Gross monthly income at or below 130 percent of federal poverty level; net at or below 100 percent; assets under $2,750 ($4,250 if elderly or disabled).",
+        "exceptions": "U.S. citizens, green-card holders (many adults after a 5-year wait), Cuban and Haitian entrants and COFA citizens can get it. Refugees and asylees lost SNAP in 2025 until they have a green card. Children may qualify even if their parents don't. Some adults face a time limit unless they work or are exempt.",
+        "criteria_summary": "Gross monthly income at or below 130 percent of the federal poverty level and net at or below 100 percent, with a limit on savings. Most states set a higher gross limit and don't count savings.",
         "targets": []
       },
       "form": {
@@ -658,8 +658,8 @@
         "citizenship_required": false,
         "age_min": 60,
         "age_max": 0,
-        "exceptions": "Income limit is 130 percent FPL. Open to all immigration statuses.",
-        "criteria_summary": "Age 60 or older; income at or below 130 percent FPL; residency in state.",
+        "exceptions": "Income limit is 150 percent FPL. Open to all immigration statuses.",
+        "criteria_summary": "Age 60 or older; income at or below 150 percent FPL; residency in state.",
         "targets": []
       },
       "form": {
@@ -691,7 +691,7 @@
         "age_min": 0,
         "age_max": 0,
         "exceptions": "Pregnant people and children of any immigration status qualify in many states. Emergency Medicaid covers emergency care for undocumented immigrants. Expansion states use 138 percent FPL; non-expansion states have lower limits.",
-        "criteria_summary": "Income at or below 138 percent FPL (expansion states) or lower; state residency; US citizen or qualified non-citizen (with exceptions for children and pregnancy).",
+        "criteria_summary": "Income at or below 138 percent FPL (expansion states) or lower; state residency; a U.S. citizen or, since October 1, 2026, a green-card holder, Cuban or Haitian entrant or COFA citizen (with exceptions for children and pregnancy).",
         "targets": []
       },
       "form": {

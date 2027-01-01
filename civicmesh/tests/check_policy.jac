@@ -9,7 +9,8 @@ so a typo in a table fails the run:
    2026-08-21): max allotments, standard deductions, minimum benefit, the
    18-person cap, Alaska and Hawaii.
 2. SNAP's gross limit is the state's (USDA broad-based categorical
-   eligibility chart, June 2026); under it there is no net test, over it
+   eligibility chart, updated 2026-11-18); under it there is no net test and
+   in most states no limit on savings, over it
    only an elderly or disabled household can qualify, through the net test.
    The 20% deduction is for earnings only (not Social Security, SSI or a
    pension).
@@ -28,9 +29,10 @@ so a typo in a table fails the run:
 """
 
 import os;
+import re;
 import sys;
 import json;
-import from engine.policy { snap_estimate, snap_year, income_limit, status_rule, fpl_annual, state_coverage, program_gates, policy_sources, FPL_YEARS, SSA_YEARS, MSP_SAVINGS }
+import from engine.policy { PROGRAMS, snap_estimate, snap_year, income_limit, status_rule, fpl_annual, state_coverage, program_gates, policy_sources, FPL_YEARS, SSA_YEARS, MSP_SAVINGS }
 import from engine.score { score_resource }
 import from engine.parse { parse_intake }
 
@@ -99,8 +101,8 @@ with entry {
     check("unearned_income" in p3["flags"], "parser: pensión is unearned");
 
     # ---- 2b. State gross limits (USDA broad-based categorical eligibility
-    # chart, June 2026); family of 4, 2026 poverty line $33,000 ----
-    for (st, pct) in {"CA": 200, "CO": 200, "AZ": 200, "NJ": 185, "IL": 165, "TX": 165, "IA": 160, "ID": 130, "GA": 130, "KS": 130}.items() {
+    # chart, updated 2026-11-18); family of 4, 2026 poverty line $33,000 ----
+    for (st, pct) in {"CA": 200, "CO": 200, "AZ": 200, "NJ": 185, "IL": 165, "TX": 165, "IA": 160, "VI": 200, "NE": 165, "LA": 200, "ID": 130, "IN": 130, "GA": 130, "KS": 130}.items() {
         lim = income_limit("snap-rule", prof(4, 3000, st))["limit"];
         check(lim == int(round(33000 * pct / 100.0)), f"{st} SNAP gross limit for 4 is {pct}% (${int(round(33000 * pct / 100.0)):,}), got ${lim:,}");
     }
@@ -116,6 +118,38 @@ with entry {
     check(snap_estimate(prof(4, 4500, "TX")).get("monthly") == 12, "Texas: categorical eligibility skips the net test");
     check(snap_estimate(prof(4, 4500, "CA")) == {}, "California: the net test still applies");
     check(snap_estimate(prof(4, 4500, "KS")) == {}, "Kansas: $4,500 for 4 is over 130% gross");
+    # Idaho and Indiana left the chart in 2026: $3,500 a month in benefits, net
+    # 3,271, fails the federal net test there and is fine in Georgia.
+    for st in ["ID", "IN"] {
+        check(snap_estimate(prof(4, 3500, st, ["unearned_income"])) == {}, f"{st}: no longer categorically eligible, so the net test applies");
+    }
+    check(snap_estimate(prof(4, 3500, "GA", ["unearned_income"])).get("monthly") == 42, "Georgia: categorical eligibility skips the net test");
+    # Savings: the chart's limit where a state has one, USDA's FY2027 limits
+    # where the federal rule applies, and not a word where they don't count.
+    for (st, says) in {"TX": "$5,000", "NE": "$25,000", "AR": "$5,500", "LA": "$3,000 ($4,750", "KS": "$3,000 ($4,750", "ID": "$3,000 ($4,750", "IN": "$3,000 ($4,750"}.items() {
+        said = str(income_limit("snap-rule", prof(4, 3000, st))["note"]);
+        check("savings over " + says in said and "no net-income or asset test" not in said, f"{st}: the savings limit is {says}: {said}");
+    }
+    for st in ["CA", "MI", "NY", "OH", "VI"] {
+        check("savings" not in str(income_limit("snap-rule", prof(4, 3000, st))["note"]), f"{st} doesn't count savings");
+    }
+    on("2026-09-30");
+    check("savings over $3,000 ($4,500" in str(income_limit("snap-rule", prof(4, 3000, "KS"))["note"]), "the savings limits were $3,000 and $4,500 until Sep 30 2026");
+    on("2026-10-01");
+    snap_text = str(SNAP_RES["eligibility"]["criteria_summary"]) + " " + str(SNAP_RES["eligibility"]["exceptions"]);
+    check("$" not in snap_text, "a yearly SNAP figure is typed into the program text, where nothing updates it");
+    check("Refugees and asylees lost SNAP" in snap_text, "the program text and the status rule disagree on refugees");
+    # An assistant reads both the program's text and the engine's limit. CSFP's
+    # text said 130% for two years after 7 CFR 247.9 went to 150%.
+    for r in json.load(open("data/resources.json"))["resources"] {
+        text = str(r["eligibility"].get("criteria_summary", "")) + " " + str(r["eligibility"].get("exceptions", ""));
+        pct = PROGRAMS.get(str(r["eligibility"]["rule_id"]), {}).get("income", {}).get("pct", 0);
+        said = [int(x) for x in re.findall(r"(\d{2,3})(?:-\d+)? ?(?:percent|%)", text)];
+        # TEFAP, CHIP and school meals give a range or two limits.
+        if pct and said and r["eligibility"]["rule_id"] not in ["tefap-rule", "chip-rule", "nslp-rule"] {
+            check(int(pct) in said, f"{r['agency_name']}: the text says {said}%, the engine uses {pct}%");
+        }
+    }
     # State minimums: New Jersey $95 for every household, D.C. $30, Maryland
     # $40 with someone 62+.
     check(snap_estimate(prof(1, 1700, "NJ")).get("monthly") == 95, "New Jersey: $95 state minimum");
